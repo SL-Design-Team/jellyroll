@@ -64,6 +64,24 @@
   /* Agent attribution: the name, then the action and the object. The name is never cut. */
   .sl-ai-loader--working .sl-ai-loader__label--agent { display: flex; column-gap: .25em; }
   .sl-ai-loader__agent { flex: none; font-weight: var(--type-label-weight); }
+  /* Shimmer: while AI works, a band of --ai-accent crosses the label in 1.4s, the period of the wave.
+     The band also crosses the agent name. It stops with reduced motion and in forced colors. */
+  .sl-ai-loader--working .sl-ai-loader__label {
+    background-image: linear-gradient(90deg, var(--color-text-body) 35%, var(--ai-accent) 50%, var(--color-text-body) 65%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: sl-ai-shimmer 1.4s linear infinite;
+  }
+  .sl-ai-loader--working .sl-ai-loader__label > * { color: transparent; }
+  @keyframes sl-ai-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .sl-ai-loader--working .sl-ai-loader__label { animation: none; background: none; color: var(--color-text-body); }
+    .sl-ai-loader--working .sl-ai-loader__label > * { color: inherit; }
+  }
+  @media (forced-colors: active) {
+    .sl-ai-loader--working .sl-ai-loader__label { animation: none; background: none; color: CanvasText; }
+    .sl-ai-loader--working .sl-ai-loader__label > * { color: inherit; }
+  }
   .sl-ai-loader--working .sl-ai-loader__action { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Time: minutes and seconds, 12px, in the type of the row. Acherus Grotesque has no tabular
      figures (measured), so each digit has a slot with the width of the widest digit. */
@@ -230,10 +248,10 @@
   "section": "Components",
   "url": "https://sl-design-team.github.io/jellyroll/preview/components-ai-loading-indicator.html",
   "tagline": "The SnapGPT mark folds into three dots that move in a wave, while AI works on a task.",
-  "anatomy": "A row of 40px on `--ai-tint` with a 1px edge in `--sl-ai-300`: the SnapGPT mark (`assets/snapgpt-icon.svg`, 20px, `--ai-accent`) · task label 14/22 Regular, one line · elapsed time from 0:05, 12px · tertiary sm Stop button. On SnapGPT surfaces, the label starts with the name of SnapGPT or of the agent, in Extra Bold.",
+  "anatomy": "A row of 40px on `--ai-tint` with a 1px edge in `--sl-ai-300`: the SnapGPT mark (`assets/snapgpt-icon.svg`, 20px, `--ai-accent`) · task label 14/22 Regular, one line, with a shimmer · elapsed time from 0:05, 12px · tertiary sm Stop button. On SnapGPT surfaces, the label starts with the name of SnapGPT or of the agent, in Extra Bold.",
   "options": "Task (default): label, time and Stop. Label only: \"Thinking…\", where the task has no name. Agent: the name, then the action and the object, on SnapGPT surfaces. Bare: no ground and no edge, for a container that already has them.",
   "usage": "Use wherever AI works on a task: SnapGPT, a table that the AI fills, a form, an editor. The task can take from a few seconds to some minutes. Name the task and start with the verb, for example Generating column descriptions. Use the Spinner for other waits under 10 seconds. At rest and as an icon, never redraw the mark. In SnapGPT, Stop is only in the composer, in the place of Send.",
-  "behaviors": "At the start, the six nodes of the mark fold in pairs into three dots in 500ms. The dots move 1.5px up and down in a wave, 1.4s for each cycle. The time shows from 5 seconds, as 0:05. A long label ends with an ellipsis. Stop keeps what the AI already made. A disabled control never has the focus. At the end, the dots fade and a Lucide icon takes the place of the mark: circle-check for a result, circle-stop for a stop. Where the mark stays, as in \"Auto chose Troubleshooter.\", the dots open into the mark. A failure shows Retry. Outside a chat, the label is `role=\"status\"` and a failure is `role=\"alert\"`. In a chat, the thread is `role=\"log\"`. The time is `aria-hidden`. With reduced motion, the mark cross-fades to the dots, and a slow light passes from dot to dot. The time still counts.",
+  "behaviors": "At the start, the six nodes of the mark fold in pairs into three dots in 500ms. The dots move 1.5px up and down in a wave, 1.4s for each cycle. A shimmer of `--ai-accent` crosses the label in the same 1.4s. The time shows from 5 seconds, as 0:05. A long label ends with an ellipsis. Stop keeps what the AI already made. A disabled control never has the focus. At the end, the dots fade and a Lucide icon takes the place of the mark: circle-check for a result, circle-stop for a stop. Where the mark stays, as in \"Auto chose Troubleshooter.\", the dots open into the mark. A failure shows Retry. Outside a chat, the label is `role=\"status\"` and a failure is `role=\"alert\"`. In a chat, the thread is `role=\"log\"`. The time is `aria-hidden`. With reduced motion, the mark cross-fades to the dots, and a slow light passes from dot to dot. The shimmer stops. The time still counts.",
   "tokens": [
     "--ai-accent",
     "--ai-tint",
@@ -503,7 +521,7 @@
       <dt>row</dt><dd>One line of <b>40 px</b> at each width, on <code>--ai-tint</code> with a 1 px edge in <code>--sl-ai-300</code>. The order is the mark, 8 px, the label, then the time and Stop on the right. Bare is 22 px and has no ground.</dd>
       <dt>spacing</dt><dd>The mark is 12 px from the edge. The text of Stop, or the time, is 12 px from the edge. The time is 16 px from the text of Stop.</dd>
       <dt>one line</dt><dd>The label, the time and Stop share one baseline. The mark, the time and Stop have their center on the center of the row.</dd>
-      <dt>label</dt><dd>Body, 14/22 Regular, <code>--color-text-body</code>, one line, no shimmer. A label that is longer than the row ends with an ellipsis. The status node and <code>title</code> have the complete text.</dd>
+      <dt>label</dt><dd>Body, 14/22 Regular, <code>--color-text-body</code>, one line. While AI works, a shimmer of <code>--ai-accent</code> crosses the label in 1.4s, the period of the wave. It stops with reduced motion. A label that is longer than the row ends with an ellipsis. The status node and <code>title</code> have the complete text.</dd>
       <dt>label text</dt><dd>Name the task and start with the verb: "Generating column descriptions". Keep the label under 40 characters. Use "Thinking…" only where the task has no name.</dd>
       <dt>agent label text</dt><dd>In a 360 px panel, the longest agent name leaves about 20 characters for the action. Put the verb and the main word of the object first: "is listing pipelines".</dd>
       <dt>agent</dt><dd><span class="tag">Proposal</span> On SnapGPT surfaces: the name in Extra Bold, then the action and the object in Regular. The name is SnapGPT until an agent is active, and it is never cut. No agent colors and no agent icons.</dd>
@@ -528,7 +546,7 @@
       <dt>roles</dt><dd>Outside a chat, the label is <code>role="status"</code> and a failure is <code>role="alert"</code>. In a chat, the thread is <code>role="log"</code> <span class="tag">Proposal</span> and the row has no role.</dd>
       <dt>names</dt><dd>The time is <code>aria-hidden</code>. Stop has <code>aria-describedby</code> with the label.</dd>
       <dt>status node</dt><dd>Put the status node in the page first, with no text. Then set its text. Use the same node for each label and for the note.</dd>
-      <dt>reduced motion</dt><dd><span class="tag">Proposal</span> No fold and no wave: the mark cross-fades to the three dots in 200 ms. A light in <code>--ai-accent-strong</code> passes from dot to dot, 2.4 s for each cycle. The label and the end change with no fade, and the time counts.</dd>
+      <dt>reduced motion</dt><dd><span class="tag">Proposal</span> No fold and no wave: the mark cross-fades to the three dots in 200 ms. A light in <code>--ai-accent-strong</code> passes from dot to dot, 2.4 s for each cycle. The shimmer stops. The label and the end change with no fade, and the time counts.</dd>
       <dt>forced colors</dt><dd><span class="tag">Proposal</span> The row shows a 1 px border, and the mark and the dots use the text color. Stop and Retry have an underline.</dd>
       <dt>proposals</dt><dd>New against JellyRoll, each one for approval:
         <ul>

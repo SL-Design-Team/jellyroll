@@ -189,7 +189,7 @@ window.JELLYROLL_TOKENS = {
     { name: "--sl-purple-100",        value: "#EFEBF3", role: "Discovery badge fill" },
   ],
   "preview/components-ai-loading-indicator.html": [
-    { name: "--ai-accent",             value: "#6672D8", role: "SnapGPT mark and dots" },
+    { name: "--ai-accent",             value: "#6672D8", role: "SnapGPT mark, dots, shimmer band" },
     { name: "--ai-tint",               value: "#EEF1FF", role: "Working row" },
     { name: "--sl-ai-300",             value: "#B3BCFF", role: "Edge of the working row" },
     { name: "--sl-ai-900",             value: "#222652", role: "Light of the reduced motion form (proposal: --ai-accent-strong)" },
