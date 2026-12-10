@@ -182,6 +182,17 @@
   .mark-fig .sl-ai-mark { margin: 0; }
   .sl-ai-mark.m96 { width: 96px; height: 96px; }
   .sl-ai-mark.m24 { width: 24px; height: 24px; }
+  /* Player: a review control for the motion of the mark. It is not part of the component. */
+  .mark-player { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-6); }
+  .mark-player__stage { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-4) var(--space-6); border-radius: var(--radius-sm); background: var(--ai-tint); }
+  .mark-player__stage .sl-ai-mark { margin: 0; }
+  .mark-player__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .mark-player__controls input[type="range"] { flex: 1 1 160px; min-width: 120px; accent-color: var(--ai-accent); }
+  .mark-player__controls input[type="range"]:focus-visible { outline: 2px solid transparent; box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+  .mark-player__phase { font: 400 12px/18px var(--font-mono); color: var(--color-text-body); min-width: 11em; font-variant-numeric: tabular-nums; }
+  .mark-player__speed { display: inline-flex; gap: var(--space-1); }
+  .mark-player .sl-btn svg.lu { width: 16px; height: 16px; }
+  .mark-player .sl-btn[aria-pressed="true"] { background: var(--ai-tint); box-shadow: inset 0 0 0 1.5px var(--ai-accent); }
   .sl-ai-mark.m16 { width: 16px; height: 16px; }
 
   /* ─── SnapGPT panel with agents, with JellyRoll tokens ───── */
@@ -317,6 +328,25 @@
       <div class="section-h">Mark <span class="meta">assets/snapgpt-icon.svg · fold, wave · 1.4 s cycle</span></div>
       <p class="lede">At rest, the mark is the asset, in <code>--ai-accent</code> at full strength. When the work starts, the six nodes fold in pairs into three dots in 500 ms, and the mark fades. The dots move 1.5 px up and down in a wave, 1.4 s for each cycle.</p>
       <p class="lede"><span class="tag">Proposal</span> This changes the rule "animate only the rings": the shape of the mark changes while AI works. At rest and in each icon use, the mark is not changed. The smallest mark that moves is 20 px.</p>
+      <div class="mark-player" data-player>
+        <div class="mark-player__stage">
+          <svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+          <svg class="sl-ai-mark m24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+          <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+        </div>
+        <div class="mark-player__controls">
+          <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-pl="play" aria-label="Pause"></button>
+          <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-pl="replay"></button>
+          <input type="range" min="0" max="7500" step="10" value="0" data-pl="scrub" aria-label="Time in the cycle">
+          <span class="mark-player__phase" data-pl="phase">Rest · 0.0 s</span>
+          <span class="mark-player__speed" role="group" aria-label="Speed">
+            <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-speed="1" aria-pressed="true">1x</button>
+            <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-speed="0.5" aria-pressed="false">0.5x</button>
+            <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-speed="0.25" aria-pressed="false">0.25x</button>
+          </span>
+        </div>
+        <span class="cap">Player · rest 1 s, fold 500 ms, wave, return to the mark · 96, 24 and 20 px · the Live row below follows the player</span>
+      </div>
       <div class="mark-figs">
         <div class="mark-fig">
           <div class="mark-fig__box"><svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark></svg></div>
@@ -350,7 +380,7 @@
             <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
             <svg class="sl-ai-mark m24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
           </div>
-          <span class="cap">Live · start, wave, return to the mark · 20 px and 24 px</span>
+          <span class="cap">Live · follows the player · 20 px and 24 px</span>
         </div>
       </div>
     </div>
@@ -631,15 +661,20 @@
     });
     // One loop for each mark that moves. A working mark starts when it enters the page.
     var LOOP = 6.5, BACK = 5, running = false;
+    // One clock for each data-loop mark: 1 s at rest, then the loop. The player controls it.
+    var REST = 1, CYCLE = REST + LOOP, PL = { on: true, speed: 1, t: 0, last: 0, ui: null };
     function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
     function frame(now) {
       var marks = $$('.sl-ai-mark--working, .sl-ai-mark[data-loop]');
       if (!marks.length) { running = false; return; }
+      if (PL.last && PL.on) PL.t += (now - PL.last) * PL.speed / 1000;
+      PL.last = now;
+      if (PL.ui) PL.ui(PL.t % CYCLE);
       marks.forEach(function (svg) {
         if (!svg.firstChild) svg.innerHTML = markInner();
         if (!svg._t0) svg._t0 = now;
         var u = (now - svg._t0) / 1000, v = null;
-        if (svg.hasAttribute('data-loop')) { u = u % LOOP; if (u > BACK) v = u - BACK; }
+        if (svg.hasAttribute('data-loop')) { u = Math.max(0, PL.t % CYCLE - REST); if (u > BACK) v = u - BACK; }
         else if (svg._back) v = (now - svg._back) / 1000;
         paint(svg, u, isRM(svg), v);
       });
@@ -649,6 +684,9 @@
     // ─── Lucide icons (v0.468.0), inline ─────────────────────────────
     var ICONS = {
       'octagon-alert': '<path d="M12 16h.01"></path><path d="M12 8v4"></path><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path>',
+      'play': '<polygon points="6 3 20 12 6 21 6 3"></polygon>',
+      'pause': '<rect x="14" y="4" width="4" height="16" rx="1"></rect><rect x="6" y="4" width="4" height="16" rx="1"></rect>',
+      'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path>',
       'circle-check': '<circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path>',
       'circle-stop': '<circle cx="12" cy="12" r="10"></circle><rect x="9" y="9" width="6" height="6" rx="1"></rect>',
       'asterisk': '<path d="M12 6v12"></path><path d="M17.196 9 6.804 15"></path><path d="m6.804 9 10.392 6"></path>',
@@ -752,6 +790,30 @@
       node.replaceWith(row);
     });
     fillMarks(); fillIcons(); markCut();
+    (function player() {
+      var pl = $('[data-player]'); if (!pl) return;
+      var play = $('[data-pl="play"]', pl), replay = $('[data-pl="replay"]', pl), scrub = $('[data-pl="scrub"]', pl), phase = $('[data-pl="phase"]', pl);
+      function setPlay() { play.innerHTML = icon(PL.on ? 'pause' : 'play') + (PL.on ? 'Pause' : 'Play'); play.setAttribute('aria-label', PL.on ? 'Pause' : 'Play'); }
+      replay.innerHTML = icon('rotate-ccw') + 'Replay';
+      setPlay();
+      var dragging = false;
+      PL.ui = function (m) {
+        if (!dragging) scrub.value = Math.round(m * 1000);
+        var name = m < REST ? 'Rest' : m < REST + 0.5 ? 'Fold' : m < REST + BACK ? 'Wave' : m < REST + BACK + 0.8 ? 'Return' : 'Rest';
+        phase.textContent = name + ' · ' + m.toFixed(1) + ' s';
+      };
+      play.addEventListener('click', function () { PL.on = !PL.on; setPlay(); });
+      replay.addEventListener('click', function () { PL.t = 0; PL.on = true; setPlay(); });
+      scrub.addEventListener('pointerdown', function () { dragging = true; });
+      scrub.addEventListener('pointerup', function () { dragging = false; });
+      scrub.addEventListener('input', function () { PL.t = scrub.value / 1000; PL.on = false; setPlay(); PL.ui(PL.t); });
+      $$('[data-speed]', pl).forEach(function (b) {
+        b.addEventListener('click', function () {
+          PL.speed = +b.getAttribute('data-speed');
+          $$('[data-speed]', pl).forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        });
+      });
+    })();
     kick();
     function onResize() { if (ROOT.host && !ROOT.host.isConnected) { window.removeEventListener('resize', onResize); return; } markCut(); }
     window.addEventListener('resize', onResize);
