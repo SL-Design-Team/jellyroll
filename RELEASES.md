@@ -2,6 +2,15 @@
 
 The live gallery is at <https://sl-design-team.github.io/jellyroll/>.
 
+## 2026-12-10 · AI loading indicator: fold and wave, agents
+
+### Changed
+- **AI loading indicator** (Components): the six nodes of the SnapGPT mark fold into three dots, and the dots move in a wave. This replaces the rings that lit in turn. The label keeps its shimmer, in the 1.4s period of the wave. At rest and as an icon, the mark does not change.
+- The working row has one line of 40px. A long label ends with an ellipsis. The time shows from 5 seconds, as 0:05.
+- At the end, a Lucide icon takes the place of the mark: circle-check for a result, circle-stop for a stop. A failure shows Retry.
+- New: the agent label for SnapGPT surfaces ("Troubleshooter is reading the run log"), the routing state, and the "Auto chose …" line.
+- In SnapGPT, Stop is only in the composer, as in the SnapGPT panel card.
+
 ## 2026-11-17 · AI loading indicator
 
 ### New

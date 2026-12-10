@@ -6,98 +6,277 @@
 <link rel="stylesheet" href="../colors_and_type.css" />
 <link rel="stylesheet" href="card.css" />
 <style>
-  .card { gap: 22px; width: 100%; }
+  .card { gap: var(--space-6); width: 100%; max-width: 920px; }
 
-  /* ─── AI LOADING INDICATOR ─────────────────────────────────
-     The SnapGPT mark (assets/snapgpt-icon.svg) at 35% opacity, with one
-     ring over each of its six nodes. The rings light in turn, 300ms apart,
-     on a 1.8s cycle: the agent passes work from node to node. */
+  /* ─── AI LOADING INDICATOR ─────────────────────────────────────────
+     Working row: one line, 40px, at each width. At the start, the six
+     nodes of the SnapGPT mark (assets/snapgpt-icon.svg) fold in pairs
+     into three dots, and the dots move in a wave. The mark is the only
+     part of the row that moves.
+
+     Height 40px = 1 border + 5 + 28 (Stop, sm boxed) + 5 + 1 border.
+     The inner padding is derived from the height, so it is not on the
+     4pt grid. Left inset 12px to the mark. Right inset 12px to the text
+     of Stop or to the time. 16px from the time to the text of Stop.
+
+     Ground and edge follow the JellyRoll banner recipe: ramp 100 with a
+     1px edge in ramp 300 (patterns-error-states.html). */
   .sl-ai-loader {
-    display: flex; align-items: center; gap: 10px;
-    padding: var(--space-3) var(--space-4);
+    --ai-edge: var(--sl-ai-300);
+    box-sizing: border-box;
+    display: flex; align-items: flex-start; gap: var(--space-2);
+    min-height: 40px; min-width: 0;
+    padding: 5px 11px;
+    border: 1px solid var(--ai-edge);
     border-radius: var(--radius-sm);
     background: var(--ai-tint);
-    min-width: 0;
+    color: var(--color-text-body);
+    font: var(--type-body-weight) var(--type-body-size)/var(--type-body-line) var(--font-sans);
+    transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard);
   }
-  .sl-ai-loader--bare { padding: 0; background: none; }
-  .sl-ai-loader__body { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; flex-wrap: wrap; }
 
-  .sl-ai-mark { width: 20px; height: 20px; flex: none; color: var(--ai-accent); }
-  .sl-ai-mark--sm { width: 16px; height: 16px; }
-  .sl-ai-mark .b { fill: currentColor; stroke: currentColor; stroke-width: .25; opacity: .35; }
-  .sl-ai-mark .n { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: 0; animation: sl-ai-node 1.8s ease-in-out infinite; }
-  .sl-ai-mark .n:nth-of-type(2) { animation-delay: 300ms; }
-  .sl-ai-mark .n:nth-of-type(3) { animation-delay: 600ms; }
-  .sl-ai-mark .n:nth-of-type(4) { animation-delay: 900ms; }
-  .sl-ai-mark .n:nth-of-type(5) { animation-delay: 1200ms; }
-  .sl-ai-mark .n:nth-of-type(6) { animation-delay: 1500ms; }
-  @keyframes sl-ai-node { 0%, 100% { opacity: 0; } 20% { opacity: 1; } 45% { opacity: 0; } }
-  /* Static: reduced motion, stopped, or the mark used as an icon. Full opacity, no rings. */
-  .sl-ai-mark.is-static .b { opacity: 1; }
-  .sl-ai-mark.is-static .n { animation: none; opacity: 0; }
+  /* Mark. Default: static, as an icon. --working: the nodes fold into three dots, and the dots move in a wave.
+     The script draws each frame. The mark at rest is the asset, not redrawn. */
+  .sl-ai-mark {
+    /* PROPOSAL token. No semantic AI token has a strong tone today. */
+    --ai-accent-strong: var(--sl-ai-900);
+    width: 20px; height: 20px; flex: none; margin-top: 4px; color: var(--ai-accent); overflow: visible;
+  }
+  .sl-ai-mark__base { fill: currentColor; stroke: currentColor; stroke-width: .25; }
+  .sl-ai-mark__dot { fill: currentColor; opacity: 0; }
+  /* The end of a task with a result: the dots fade, and an icon takes the place of the mark. */
+  .sl-ai-mark--resting { opacity: 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+  @media (prefers-reduced-motion: reduce) {
+    .sl-ai-loader, .sl-ai-mark, .sl-ai-loader__body, .sl-ai-loader__label, .sl-ai-loader__actions { transition: none !important; }
+  }
 
-  .sl-ai-loader__label {
-    font: 500 13px/20px var(--font-sans);
-    background-image: linear-gradient(90deg, var(--color-text-heading) 35%, var(--ai-accent) 50%, var(--color-text-heading) 65%);
+  /* Body: the label, then the time. The label has priority.
+     The body wraps, and the working row shows only its first line. So the time shows only when the
+     complete label and the time fit. The time never takes a character from the label. */
+  .sl-ai-loader__body {
+    flex: 1 1 auto; min-width: 0;
+    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2);
+    transition: opacity var(--duration-fast) var(--ease-standard);
+  }
+  .sl-ai-loader--working > .sl-ai-loader__body { height: 28px; overflow: hidden; }
+  .sl-ai-loader__label { flex: 1 1 auto; min-width: 0; padding: 3px 0; transition: opacity var(--duration-fast) var(--ease-standard); }
+  .sl-ai-loader--working .sl-ai-loader__label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Agent attribution: the name, then the action and the object. The name is never cut. */
+  .sl-ai-loader--working .sl-ai-loader__label--agent { display: flex; column-gap: .25em; }
+  .sl-ai-loader__agent { flex: none; font-weight: var(--type-label-weight); }
+  /* Shimmer: while AI works, a band of --ai-accent crosses the label in 1.4s, the period of the wave.
+     The band also crosses the agent name. It stops with reduced motion and in forced colors.
+     The working label is as wide as its text, so the band crosses the text and not the empty row.
+     The time keeps its place at the end with margin-left: auto. */
+  .sl-ai-loader--working .sl-ai-loader__label { flex: 0 1 auto; }
+  .sl-ai-loader--working .sl-ai-loader__time { margin-left: auto; }
+  .sl-ai-loader--working .sl-ai-loader__label {
+    background-image: linear-gradient(90deg, var(--color-text-body) 20%, var(--ai-accent) 40%, var(--sl-ai-300) 50%, var(--ai-accent) 60%, var(--color-text-body) 80%);
     background-size: 200% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: sl-ai-shimmer 1.4s linear infinite;
   }
-  .sl-ai-loader__label.is-static { animation: none; background: none; color: var(--color-text-heading); }
+  .sl-ai-loader--working .sl-ai-loader__label > * { color: transparent; }
   @keyframes sl-ai-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-  .sl-ai-loader__time { font: 400 12px/18px var(--font-mono); color: var(--sl-grey-800); font-variant-numeric: tabular-nums; }
-
   @media (prefers-reduced-motion: reduce) {
-    .sl-ai-mark .b { opacity: 1; }
-    .sl-ai-mark .n { animation: none; opacity: 0; }
-    .sl-ai-loader__label { animation: none; background: none; color: var(--color-text-heading); }
+    .sl-ai-loader--working .sl-ai-loader__label { animation: none; background: none; color: var(--color-text-body); }
+    .sl-ai-loader--working .sl-ai-loader__label > * { color: inherit; }
+  }
+  @media (forced-colors: active) {
+    .sl-ai-loader--working .sl-ai-loader__label { animation: none; background: none; color: CanvasText; }
+    .sl-ai-loader--working .sl-ai-loader__label > * { color: inherit; }
+  }
+  .sl-ai-loader--working .sl-ai-loader__action { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Time: minutes and seconds, 12px, in the type of the row. Acherus Grotesque has no tabular
+     figures (measured), so each digit has a slot with the width of the widest digit. */
+  .sl-ai-loader__time {
+    flex: none; padding: 3px 0; text-align: right; white-space: nowrap;
+    font: var(--type-small-weight) var(--type-small-size)/var(--type-body-line) var(--font-sans);
+    color: var(--sl-grey-800);
+  }
+  .sl-ai-loader__time > span { display: inline-block; width: .652em; text-align: center; }
+  .sl-ai-loader__actions { flex: none; display: inline-flex; align-items: center; gap: var(--space-1); min-height: 28px; margin: 0 -8px; transition: opacity var(--duration-fast) var(--ease-standard); }
+  /* 16px from the time to the text of Stop, so the focus ring of Stop has 8px of space. */
+  .sl-ai-loader > .sl-ai-loader__actions { margin-left: 0; }
+  .is-swapping > .sl-ai-loader__body, .is-swapping > .sl-ai-loader__actions, .is-swapping > .sl-ai-loader__lead { opacity: 0; }
+
+  /* Lead icon of an end state (Lucide). The moving mark is for work only. */
+  .sl-ai-loader__icon { width: 20px; height: 20px; flex: none; margin-top: 4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--sl-grey-800); transition: opacity var(--duration-fast) var(--ease-standard); }
+  .sl-ai-loader__icon--done { color: var(--color-text-success); }
+  .sl-ai-loader__icon--alert { color: var(--color-text-alert); }
+
+  /* Note: the end of the task. No ground, no edge and no side inset, so the note aligns with the edge
+     of its slot. Same height, so the slot does not move.
+     The text wraps and is never cut. The action goes below the text when the two do not fit on one line. */
+  .sl-ai-loader--note { background: none; border-color: transparent; border-left-width: 0; border-right-width: 0; padding-left: 0; padding-right: 0; }
+  .sl-ai-loader--note .sl-ai-loader__label, .sl-ai-loader--alert .sl-ai-loader__label { overflow-wrap: anywhere; text-wrap: balance; }
+  /* Failure: the JellyRoll banner recipe, ramp 100 with an edge in ramp 300. */
+  .sl-ai-loader--alert { background: var(--color-background-alert); border-color: var(--sl-red-300); }
+
+  /* Failure in a chat thread: no ground and no edge, as the stopped line. The icon has the alert color. */
+  .sl-ai-loader--inline { background: none; border-color: transparent; border-left-width: 0; border-right-width: 0; padding-left: 0; padding-right: 0; }
+
+  /* Bare: no ground, one body line (22px). For a container that already has a ground and an edge. */
+  .sl-ai-loader--bare { min-height: 22px; padding: 0; border: 0; border-radius: 0; background: none; }
+  .sl-ai-loader--bare .sl-ai-mark { margin-top: 1px; }
+  .sl-ai-loader--bare > .sl-ai-loader__body { height: 22px; }
+  .sl-ai-loader--bare .sl-ai-loader__label, .sl-ai-loader--bare .sl-ai-loader__time { padding: 0; }
+
+  @media (forced-colors: active) {
+    .sl-ai-loader { border-color: CanvasText; }
+    .sl-ai-loader--note { border-color: Canvas; }
+    .sl-ai-mark, .sl-ai-loader__icon { color: CanvasText; }
+    .sl-ai-mark__dot { fill: CanvasText !important; }
+    /* A tertiary button has no border. The underline shows that Stop and Retry are actions. */
+    .sl-ai-loader .sl-btn--tertiary { text-decoration: underline; }
   }
 
-  /* Result note and failed row: same slot as the loader */
-  .sl-ai-note { display: flex; align-items: center; gap: 10px; padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm); background: var(--ai-tint); font: 400 13px/20px var(--font-sans); color: var(--color-text-heading); }
-  .sl-ai-note--alert { background: var(--color-background-alert); }
-  .sl-ai-note--alert svg { width: 20px; height: 20px; flex: none; color: var(--color-text-alert); }
-  .sl-ai-note span { flex: 1; min-width: 0; }
+  /* Button: tertiary sm and secondary sm, as in Buttons (components-buttons.html). */
+  .sl-btn { font-family: var(--font-sans); border: 0; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); flex: none; transition: color var(--duration-fast) var(--ease-standard); }
+  .sl-btn--tertiary { background: transparent; color: var(--color-text-link); font-weight: 400; }
+  .sl-btn--sm { font-size: var(--type-label-sm-size); line-height: var(--type-label-sm-line); }
+  .sl-btn--tertiary.sl-btn--sm { padding: 0 8px; height: 28px; }
+  .sl-btn--tertiary:hover { color: var(--color-text-link-hover); text-decoration: underline; }
+  .sl-btn--tertiary:active { color: var(--color-text-link-pressed); text-decoration: underline; }
+  .sl-btn[disabled] { color: var(--color-text-disabled); cursor: not-allowed; text-decoration: none; }
+  /* Focus: the JellyRoll ring with the teal border. The border is an inset shadow, so the button does not move. */
+  .sl-btn:focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 1.5px var(--color-border-focus), var(--ring-focus); }
+  /* PROPOSAL. On the tint and on the alert ground, the hover color of the tertiary button (Teal-600) is 4.19:1 and 4.01:1.
+     Teal-700 is 5.94:1 and 5.70:1. The fix belongs in Button. */
+  .sl-ai-loader--working .sl-btn--tertiary:hover, .sl-ai-loader--alert .sl-btn--tertiary:hover { color: var(--sl-teal-700); }
+  .sl-btn--secondary { background: var(--color-background-secondary); color: var(--color-text-link); box-shadow: inset 0 0 0 1.5px var(--color-border-selected); font-weight: var(--type-label-sm-weight); }
+  .sl-btn--secondary.sl-btn--sm { padding: 0 12px; height: 28px; }
 
-  /* Tertiary sm button, as in Buttons (components-buttons.html) */
-  .sl-btn { font-family: var(--font-sans); font-weight: 400; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--sl-blue-600); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; flex: none; font-size: var(--type-label-sm-size); line-height: var(--type-label-sm-line); padding: 4px 8px; }
-  .sl-btn:hover { color: var(--sl-teal-600); text-decoration: underline; }
-  .sl-btn:focus-visible { outline: none; box-shadow: var(--ring-focus); }
-
-  /* Card layout */
-  .section-h { font: 800 13px/16px var(--font-sans); color: var(--color-text-heading); margin-bottom: 10px; }
-  .section-h .meta { font-weight: 400; color: var(--color-text-subtle); font-size: 11px; font-family: var(--font-mono); margin-left: 6px; }
+  /* ─── Card layout (not part of the component) ───────────────────── */
+  .section-h { font: 800 13px/16px var(--font-sans); color: var(--color-text-heading); margin-bottom: var(--space-3); display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2); }
+  .section-h .meta { font-weight: 400; color: var(--sl-grey-800); font-size: 11px; font-family: var(--font-mono); }
+  .tag { font: var(--type-pill-weight) var(--type-pill-size)/var(--type-pill-line) var(--font-sans); letter-spacing: var(--type-pill-tracking); text-transform: uppercase; padding: 1px 6px; border-radius: var(--radius-xs); background: var(--color-background-warning); color: var(--color-text-warning); }
   .divider { height: 1px; background: var(--sl-grey-200); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-4); }
-  .cell { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .cap { font: 400 10px/14px var(--font-mono); color: var(--color-text-subtle); text-transform: uppercase; letter-spacing: .05em; }
-  .frames { display: grid; grid-template-columns: 1fr; gap: var(--space-3); max-width: 520px; }
-  .chat { display: flex; flex-direction: column; gap: 8px; padding: var(--space-4); border: 1px solid var(--sl-grey-200); border-radius: var(--radius-sm); }
-  .chat .u { align-self: flex-end; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--sl-blue-100); font: 400 13px/20px var(--font-sans); color: var(--color-text-heading); }
-  .chat .bubble { align-self: flex-start; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--sl-grey-100); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--space-5) var(--space-4); align-items: start; }
+  .grid--3 { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+  .grid--4 { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+  .cell { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+  .cell--wide { grid-column: 1 / -1; }
+  .cap { font: 400 10px/14px var(--font-mono); color: var(--sl-grey-800); text-transform: uppercase; letter-spacing: .05em; }
+  .lede { font: var(--type-small-weight) var(--type-small-size)/var(--type-small-line) var(--font-sans); color: var(--sl-grey-800); max-width: 76ch; margin: 0 0 var(--space-3); }
+  .lede code { white-space: nowrap; }
+  .stack { display: flex; flex-direction: column; gap: var(--space-2); }
+  .wrow { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: var(--space-2); }
+  .wrow > .cap { text-transform: none; }
+  .surface { padding: var(--space-4); border: 1px solid var(--sl-grey-200); border-radius: var(--radius-sm); background: var(--color-surface-primary); }
+  .ground { padding: var(--space-4); border: 1px solid var(--sl-grey-200); border-radius: var(--radius-sm); background: var(--sl-grey-50); }
+  .demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+  .demo-bar .cap { flex-basis: 100%; }
+  .demo-btn { font: 400 12px/16px var(--font-sans); height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--color-border-default); background: var(--color-background-secondary); color: var(--color-text-body); cursor: pointer; }
+  .demo-btn:hover { border-color: var(--color-border-hover); }
+  .demo-btn:focus-visible { outline: 2px solid transparent; border-color: var(--color-border-focus); box-shadow: var(--ring-focus); }
 
-  .spec { display: grid; grid-template-columns: 110px 1fr; gap: 4px 16px; font: 400 11px/16px var(--font-sans); padding: 12px 14px; background: var(--sl-grey-100); border-radius: var(--radius-xs); margin: 0; }
+  /* Mark study */
+  .mark-figs { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-end; }
+  .mark-figs--sizes { margin-top: var(--space-4); }
+  .mark-fig { display: flex; flex-direction: column; gap: var(--space-2); align-items: flex-start; }
+  .mark-fig__box { display: flex; align-items: center; justify-content: center; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-sm); background: var(--ai-tint); }
+  .mark-fig__box--white { background: var(--color-surface-primary); box-shadow: inset 0 0 0 1px var(--sl-grey-200); }
+  .mark-fig__box--strip { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+  .mark-fig__box--row { gap: var(--space-4); }
+  .mark-fig .sl-ai-mark { margin: 0; }
+  .sl-ai-mark.m96 { width: 96px; height: 96px; }
+  .sl-ai-mark.m24 { width: 24px; height: 24px; }
+  /* Player: a review control for the motion of the mark. It is not part of the component. */
+  .mark-player { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-6); }
+  .mark-player__stage { display: flex; align-items: center; gap: var(--space-6); padding: var(--space-4) var(--space-6); border-radius: var(--radius-sm); background: var(--ai-tint); }
+  .mark-player__stage .sl-ai-mark { margin: 0; }
+  .mark-player__controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .mark-player__controls input[type="range"] { flex: 1 1 160px; min-width: 120px; accent-color: var(--ai-accent); }
+  .mark-player__controls input[type="range"]:focus-visible { outline: 2px solid transparent; box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+  .mark-player__phase { font: 400 12px/18px var(--font-mono); color: var(--color-text-body); min-width: 11em; font-variant-numeric: tabular-nums; }
+  .mark-player__speed { display: inline-flex; gap: var(--space-1); }
+  .mark-player .sl-btn svg.lu { width: 16px; height: 16px; }
+  .mark-player .sl-btn[aria-pressed="true"] { background: var(--ai-tint); box-shadow: inset 0 0 0 1.5px var(--ai-accent); }
+  .sl-ai-mark.m16 { width: 16px; height: 16px; }
+
+  /* ─── SnapGPT panel with agents, with JellyRoll tokens ───── */
+  .gpt { box-sizing: border-box; width: 421px; max-width: 100%; display: flex; flex-direction: column; background: var(--sl-grey-50); border: 1px solid var(--sl-grey-300); border-radius: var(--radius-sm); overflow: hidden; font: 400 14px/22px var(--font-sans); color: var(--color-text-body); }
+  .gpt--360 { width: 361px; }
+  .gpt--live { height: 460px; }
+  .gpt__head { display: flex; align-items: center; gap: var(--space-1); height: 56px; padding: 0 var(--space-3) 0 var(--space-4); background: var(--color-surface-navbar); color: var(--color-text-inverse); flex: none; }
+  .gpt__title { flex: 1; font: 400 18px/24px var(--font-sans); }
+  .gpt__title b { font-weight: 800; }
+  .gpt__hd { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--color-text-inverse); cursor: pointer; flex: none; }
+  .gpt__hd svg { width: 18px; height: 18px; }
+  .gpt__hd:focus-visible, .gpt__ib:focus-visible, .gpt__pill:focus-visible, .gpt__send:focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 1.5px var(--color-border-focus), var(--ring-focus); }
+  .gpt__thread { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+  .gpt__thread:focus-visible { outline: 2px solid transparent; box-shadow: inset var(--ring-focus); }
+  .gpt__u { align-self: flex-end; max-width: 92%; box-sizing: border-box; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--sl-grey-200); }
+  .gpt__a { padding: var(--space-3); border: 1px solid var(--sl-grey-200); border-radius: var(--radius-sm); background: var(--color-surface-raised); }
+  .gpt__a p { margin: 0; }
+  .gpt__comp { padding: 0 var(--space-4) var(--space-4); flex: none; }
+  .gpt__box { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--sl-grey-300); border-radius: var(--radius-sm); background: var(--color-surface-raised); }
+  /* The ring of the box is for the message field only. A button of the toolbar has its own ring. */
+  .gpt__box:has(.gpt__field:focus) { border-color: var(--color-border-focus); box-shadow: var(--ring-focus); }
+  .gpt__field { font: 400 14px/22px var(--font-sans); color: var(--color-text-body); border: 0; padding: 0; margin: 0; background: transparent; resize: none; height: 22px; width: 100%; outline: none; }
+  .gpt__field::placeholder { color: var(--sl-grey-800); }
+  .gpt__bar { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+  .gpt__ib { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--sl-grey-300); border-radius: var(--radius-xs); background: var(--color-surface-raised); color: var(--sl-grey-800); cursor: pointer; flex: none; padding: 0; }
+  .gpt__ib svg { width: 16px; height: 16px; }
+  .gpt__pill { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 var(--space-2); border: 1px solid var(--sl-grey-300); border-radius: var(--radius-xs); background: var(--color-surface-raised); font: 500 13px/20px var(--font-sans); color: var(--color-text-body); cursor: pointer; white-space: nowrap; min-width: 0; }
+  .gpt__pill .sl-ai-mark { width: 16px; height: 16px; margin: 0; }
+  .gpt__pill svg.lu { width: 16px; height: 16px; color: var(--sl-grey-800); flex: none; }
+  .gpt__pill[disabled], .gpt__ib[disabled] { background: var(--color-background-disabled); color: var(--color-text-disabled); cursor: not-allowed; }
+  .gpt__pill[disabled] .sl-ai-mark, .gpt__pill[disabled] svg.lu { color: var(--color-text-disabled); }
+  /* Send and Stop: the same 32px buttons as the Generating state of the SnapGPT panel card. Stop takes the place of Send. */
+  .gpt__send { margin-left: auto; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--radius-pill); background: none; cursor: pointer; flex: none; padding: 0; }
+  .gpt__send svg { width: 32px; height: 32px; display: block; }
+  svg.lu { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .gpt .sl-btn--tertiary.sl-btn--md { padding: 0 8px; height: 28px; }
+
+  /* ─── Table, copied from components-table.html ──────────────────── */
+  .data-table { background: var(--sl-white); border: 1px solid var(--sl-grey-300); border-radius: var(--radius-sm); overflow: hidden; font-family: var(--font-sans); }
+  .dt-toolbar { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--sl-grey-200); }
+  .dt-toolbar .count { font: 800 14px/22px var(--font-sans); color: var(--color-text-body); white-space: nowrap; }
+  .dt-toolbar .vpipe { width: 1px; height: 20px; background: var(--sl-blue-200); }
+  .tb-link { font: 400 14px/22px var(--font-sans); color: var(--sl-blue-600); background: none; border: 0; cursor: pointer; padding: 4px 8px; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tb-link:hover { background: var(--sl-blue-100); color: var(--sl-blue-700); }
+  .tb-link:focus-visible { outline: 2px solid transparent; box-shadow: var(--ring-focus); }
+  .tb-link[disabled] { color: var(--color-text-disabled); cursor: not-allowed; background: none; }
+  .tb-link svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .dt-slot { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--sl-grey-200); }
+  .dt-slot[hidden] { display: none; }
+  .dt-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .dt-tbl thead th { background: var(--sl-white); font: 800 14px/22px var(--font-sans); color: var(--color-text-body); text-align: left; padding: 0 12px; height: 40px; border-bottom: 1px solid var(--sl-grey-300); vertical-align: middle; white-space: nowrap; position: relative; }
+  .dt-tbl thead th + th::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--sl-grey-200); }
+  .dt-tbl tbody td { padding: 0 12px; height: 40px; font: 400 14px/22px var(--font-sans); color: var(--color-text-body); border-bottom: 1px solid var(--sl-grey-200); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dt-tbl tbody tr:last-child td { border-bottom: none; }
+  .dt-tbl td.mono { font: 400 12px/18px var(--font-mono); }
+  .dt-tbl td.is-ai { background: var(--ai-tint); }
+
+  .spec { display: grid; grid-template-columns: 120px 1fr; gap: 6px 16px; font: 400 12px/18px var(--font-sans); padding: 14px 16px; background: var(--sl-grey-100); border-radius: var(--radius-xs); margin: 0; }
   .spec dt { font-weight: 800; color: var(--color-text-body); font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
-  .spec dd { margin: 0; color: var(--color-text-subtle); }
+  .spec dd { margin: 0; color: var(--sl-grey-900); }
   .spec dd b { color: var(--color-text-body); }
-  .spec code { background: rgba(0,0,0,0.06); padding: 1px 4px; border-radius: 2px; font-family: var(--font-mono); font-size: 10px; }
+  .spec dd ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+  .spec code { background: rgba(9, 30, 66, 0.06); padding: 1px 4px; border-radius: 2px; font-family: var(--font-mono); font-size: 11px; white-space: nowrap; }
 </style>
 <script type="application/json" id="jellyroll-meta">
 {
   "name": "AI loading indicator",
   "section": "Components",
   "url": "https://sl-design-team.github.io/jellyroll/preview/components-ai-loading-indicator.html",
-  "tagline": "The SnapGPT mark with its six nodes lit in turn, while AI works on a task.",
-  "anatomy": "A row on `--ai-tint`: the SnapGPT mark (`assets/snapgpt-icon.svg`, 20px, `--ai-accent`) at 35% opacity with a 1.4px ring on each of its six nodes · task label 13/20 Medium with a shimmer · elapsed time, mono 12/18 · tertiary sm Stop button.",
-  "options": "Task (default): task label, elapsed time and Stop. Fixed label: the label is \"Thinking…\". It has no time and no Stop. Use it where the task has no name. Bare: no tint and a 16px mark, for an answer bubble in the SnapGPT panel.",
-  "usage": "Use wherever AI works on a task: SnapGPT, a table that the AI fills, a form, an editor. The task can take from a few seconds to a minute. Name the task in the label, for example Generating column descriptions. Name SnapGPT only on SnapGPT surfaces. Use the Spinner for other waits under 10 seconds. Never redraw the mark; animate only the rings. When the mark is an icon in a button or a note, show it static at full opacity.",
-  "behaviors": "Each ring goes 0 → 1 → 0 opacity on a 1.8s ease-in-out cycle. Each ring starts 300ms after the one before, clockwise from the top node. The time starts with the task. Stop keeps what the AI already made. The focus stays on the control that started the task. At the end, the loader and the result note use one slot. The mark stops, then the row cross-fades into the note in 200ms. Only one thing changes at a time. A failure shows an alert row with Try again. The row stays until the user acts. The label is `role=\"status\"`, so it is the announcement. A failure is `role=\"alert\"`. The time is `aria-hidden`. With reduced motion, the mark is static at full opacity and the shimmer stops. The time still counts. The end has no animation.",
+  "tagline": "The SnapGPT mark folds into three dots that move in a wave, while AI works on a task.",
+  "anatomy": "A row of 40px on `--ai-tint` with a 1px edge in `--sl-ai-300`: the SnapGPT mark (`assets/snapgpt-icon.svg`, 20px, `--ai-accent`) · task label 14/22 Regular, one line, with a shimmer · elapsed time from 0:05, 12px · tertiary sm Stop button. On SnapGPT surfaces, the label starts with the name of SnapGPT or of the agent, in Extra Bold.",
+  "options": "Task (default): label, time and Stop. Label only: \"Thinking…\", where the task has no name. Agent: the name, then the action and the object, on SnapGPT surfaces. Bare: no ground and no edge, for a container that already has them.",
+  "usage": "Use wherever AI works on a task: SnapGPT, a table that the AI fills, a form, an editor. The task can take from a few seconds to some minutes. Name the task and start with the verb, for example Generating column descriptions. Use the Spinner for other waits under 10 seconds. At rest and as an icon, never redraw the mark. In SnapGPT, Stop is only in the composer, in the place of Send.",
+  "behaviors": "At the start, the six nodes of the mark fold in pairs into three dots in 500ms. The dots move 1.5px up and down in a wave, 1.4s for each cycle. A shimmer of `--ai-accent` crosses the label in the same 1.4s. The time shows from 5 seconds, as 0:05. A long label ends with an ellipsis. Stop keeps what the AI already made. A disabled control never has the focus. At the end, the dots fade and a Lucide icon takes the place of the mark: circle-check for a result, circle-stop for a stop. Where the mark stays, as in \"Auto chose Troubleshooter.\", the dots open into the mark. A failure shows Retry. Outside a chat, the label is `role=\"status\"` and a failure is `role=\"alert\"`. In a chat, the thread is `role=\"log\"`. The time is `aria-hidden`. With reduced motion, the mark cross-fades to the dots, and a slow light passes from dot to dot. The shimmer stops. The time still counts.",
   "tokens": [
     "--ai-accent",
     "--ai-tint",
-    "--color-text-heading",
+    "--sl-ai-300",
+    "--sl-ai-900",
+    "--color-text-body",
     "--sl-grey-800",
+    "--color-text-success",
     "--color-background-alert",
+    "--sl-red-300",
     "--color-text-alert"
   ]
 }
@@ -105,154 +284,757 @@
 </head>
 <body>
   <div class="card">
-    <div class="row-label"><span class="name">AI loading indicator</span><span class="meta">SnapGPT mark · six nodes light in turn · 1.8s cycle · label · elapsed time · Stop</span></div>
+    <div class="row-label"><span class="name">AI loading indicator</span><span class="meta">SnapGPT mark · the nodes fold into three dots · wave · label · time · Stop · agents</span></div>
 
     <!-- One path from assets/snapgpt-icon.svg. The script copies it into each mark. -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
       <defs>
+        <linearGradient id="sg-a2-b" x1="-22.3809" y1="0" x2="54.3809" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0.3107" stop-color="#0B9D9B"/><stop offset="0.9401" stop-color="#0841B4"/></linearGradient>
+        <linearGradient id="sg-a2-l" x1="2" y1="16" x2="3.34" y2="22.48" gradientUnits="userSpaceOnUse"><stop offset="0.3107" stop-color="#0B9D9B"/><stop offset="0.9401" stop-color="#0841B4"/></linearGradient>
+        <linearGradient id="sg-a2-a" x1="11.92" y1="10.17" x2="27.66" y2="13.45" gradientUnits="userSpaceOnUse"><stop offset="0.3107" stop-color="#0B9D9B"/><stop offset="0.9401" stop-color="#0841B4"/></linearGradient>
+        <linearGradient id="sg-stop-b" x1="-22.3809" y1="0" x2="54.3809" y2="32" gradientUnits="userSpaceOnUse"><stop offset="0.3107" stop-color="#0B9D9B"/><stop offset="0.9401" stop-color="#0841B4"/></linearGradient>
+        <linearGradient id="sg-stop-sq" x1="10" y1="10" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#0B9D9B"/><stop offset="100%" stop-color="#0841B4"/></linearGradient>
         <path id="sl-ai-mark-path" d="M10.4619 3.44238C11.32 1.94368 13.2215 1.43017 14.709 2.2959C16.1957 3.16138 16.7043 5.07724 15.8467 6.5752C15.1033 7.87266 13.5792 8.42732 12.2178 7.99219L11.7256 8.85156C11.7538 8.84912 11.7821 8.84838 11.8105 8.84668V8.83691H15.5479C15.8542 7.43205 17.0934 6.37793 18.5811 6.37793C20.2985 6.37817 21.6895 7.78261 21.6895 9.51172C21.6893 11.2407 20.2983 12.6443 18.5811 12.6445C17.0937 12.6445 15.8544 11.5916 15.5479 10.1865H14.5674C14.5822 10.2078 14.5951 10.2303 14.6094 10.252L14.6182 10.2471L14.6846 10.3633L16.4912 13.5176C17.8531 13.0826 19.3768 13.639 20.1201 14.9365C20.9774 16.4345 20.4692 18.3505 18.9824 19.2158C17.495 20.0814 15.5934 19.567 14.7354 18.0684C13.9925 16.7706 14.277 15.1617 15.332 14.1914L14.8408 13.334C14.8281 13.3615 14.8133 13.388 14.7998 13.415L14.8086 13.4199L14.748 13.5254L12.9404 16.6807C13.9957 17.6508 14.2815 19.2597 13.5381 20.5576C12.68 22.0563 10.7785 22.5698 9.29102 21.7041C7.80417 20.8387 7.29566 18.9228 8.15332 17.4248C8.89651 16.1277 10.4201 15.5723 11.7812 16.0068L12.2754 15.1436C12.2469 15.146 12.2182 15.1467 12.1895 15.1484V15.1582H8.45215C8.1459 16.5632 6.90663 17.6172 5.41895 17.6172C3.70143 17.6171 2.31055 16.2126 2.31055 14.4834C2.3108 12.7544 3.70159 11.3507 5.41895 11.3506C6.90663 11.3506 8.14593 12.4041 8.45215 13.8096H9.43262C9.40677 13.7726 9.38267 13.7344 9.3584 13.6963H9.35156L9.31641 13.6338L7.50879 10.4785C6.14748 10.9132 4.62403 10.3579 3.88086 9.06055C3.02334 7.56252 3.53169 5.64662 5.01855 4.78125C6.50601 3.91565 8.40761 4.43006 9.26562 5.92871C10.0083 7.22643 9.72296 8.8345 8.66797 9.80469L9.15137 10.6475L9.25195 10.4746L11.0586 7.31836C10.004 6.34806 9.71861 4.73997 10.4619 3.44238ZM11.7285 17.4453C10.883 16.9531 9.80155 17.2442 9.3125 18.0977C8.82326 18.9519 9.11383 20.0443 9.95996 20.5371C10.8056 21.0294 11.888 20.7375 12.377 19.8838C12.8662 19.0295 12.5748 17.938 11.7285 17.4453ZM18.958 15.6084C18.4695 14.7551 17.3875 14.4638 16.542 14.9561C15.6959 15.4482 15.4044 16.5403 15.8936 17.3945C16.382 18.2482 17.4649 18.5402 18.3105 18.0479C19.1566 17.5557 19.4471 16.4636 18.958 15.6094V15.6084ZM5.41797 12.6992C4.44233 12.6993 3.64869 13.4972 3.64844 14.4834C3.64844 15.4698 4.44167 16.2685 5.41797 16.2686C6.39382 16.2686 7.1875 15.4698 7.1875 14.4834C7.18725 13.4972 6.39367 12.6992 5.41797 12.6992ZM9.95508 11.998L10.9775 13.7832H13.0205L14.042 11.998L13.0205 10.2139H10.9775L9.95508 11.998ZM18.5811 7.72559C17.6052 7.72559 16.8116 8.52438 16.8115 9.51074C16.8115 10.4972 17.6052 11.2959 18.5811 11.2959C19.5567 11.2957 20.3496 10.497 20.3496 9.51074C20.3495 8.52451 19.5572 7.72583 18.5811 7.72559ZM8.10547 6.60254C7.61704 5.74888 6.53413 5.45687 5.68848 5.94922C4.84262 6.44145 4.55194 7.53353 5.04102 8.3877C5.5294 9.24128 6.61141 9.53319 7.45703 9.04102C8.30312 8.5489 8.59451 7.45681 8.10547 6.60254ZM14.0381 3.46289C13.1925 2.97062 12.111 3.2625 11.6221 4.11621C11.1331 4.97036 11.4236 6.06197 12.2695 6.55469C13.1151 7.04702 14.1976 6.75511 14.6865 5.90137C15.1757 5.04711 14.8843 3.95558 14.0381 3.46289Z"></path>
       </defs>
     </svg>
 
-    <div>
-      <div class="section-h">Variants <span class="meta">task label is the default</span></div>
+    <!-- ─── VARIANTS ─────────────────────────────────────────────── -->
+    <div id="variants">
+      <div class="section-h">Variants <span class="meta">Task is the default · each working row has one line</span></div>
       <div class="grid">
         <div class="cell">
           <span class="cap">Task · label · time · Stop</span>
-          <div class="sl-ai-loader">
-            <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <div class="sl-ai-loader__body"><span class="sl-ai-loader__label" role="status">Generating column descriptions</span><span class="sl-ai-loader__time" aria-hidden="true" data-elapsed>0.0s</span></div>
-            <button type="button" class="sl-btn">Stop</button>
-          </div>
+          <div data-row='{"label":"Generating column descriptions","live":true,"stop":true,"working":true,"labelRole":"status","id":"v-task-label"}'></div>
         </div>
         <div class="cell">
-          <span class="cap">Fixed label · no time</span>
-          <div class="sl-ai-loader">
-            <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <div class="sl-ai-loader__body"><span class="sl-ai-loader__label" role="status">Thinking…</span></div>
-          </div>
+          <span class="cap">Label only · the task has no name</span>
+          <div data-row='{"label":"Thinking…","time":false,"working":true,"labelRole":"status"}'></div>
+        </div>
+        <div class="cell">
+          <span class="cap">Agent · SnapGPT surfaces · name, action, object</span>
+          <div class="ground"><div data-row='{"agent":"Troubleshooter","label":"is reading the run log","live":true,"working":true}'></div></div>
+        </div>
+        <div class="cell">
+          <span class="cap">Bare · no ground · for a container that has a ground and an edge</span>
+          <div class="surface"><div data-row='{"label":"Thinking…","time":false,"working":true,"bare":true,"labelRole":"status"}'></div></div>
         </div>
       </div>
     </div>
 
     <div class="divider"></div>
 
-    <div>
+    <!-- ─── MARK ─────────────────────────────────────────────────── -->
+    <div id="mark">
+      <div class="section-h">Mark <span class="meta">assets/snapgpt-icon.svg · fold, wave · 1.4 s cycle</span></div>
+      <p class="lede">At rest, the mark is the asset, in <code>--ai-accent</code> at full strength. When the work starts, the six nodes fold in pairs into three dots in 500 ms, and the mark fades. The dots move 1.5 px up and down in a wave, 1.4 s for each cycle.</p>
+      <p class="lede"><span class="tag">Proposal</span> This changes the rule "animate only the rings": the shape of the mark changes while AI works. At rest and in each icon use, the mark is not changed. The smallest mark that moves is 20 px.</p>
+      <div class="mark-player" data-player>
+        <div class="mark-player__stage">
+          <svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+          <svg class="sl-ai-mark m24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+          <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+        </div>
+        <div class="mark-player__controls">
+          <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-pl="play" aria-label="Pause"></button>
+          <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-pl="replay"></button>
+          <input type="range" min="0" max="7500" step="10" value="0" data-pl="scrub" aria-label="Time in the cycle">
+          <span class="mark-player__phase" data-pl="phase">Rest · 0.0 s</span>
+          <span class="mark-player__speed" role="group" aria-label="Speed">
+            <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-speed="1" aria-pressed="true">1x</button>
+            <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-speed="0.5" aria-pressed="false">0.5x</button>
+            <button type="button" class="sl-btn sl-btn--secondary sl-btn--sm" data-speed="0.25" aria-pressed="false">0.25x</button>
+          </span>
+        </div>
+        <span class="cap">Player · rest 1 s, fold 500 ms, wave, return to the mark · 96, 24 and 20 px · the Live row below follows the player</span>
+      </div>
+      <div class="mark-figs">
+        <div class="mark-fig">
+          <div class="mark-fig__box"><svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark></svg></div>
+          <span class="cap">Rest · 4x</span>
+        </div>
+        <div class="mark-fig">
+          <div class="mark-fig__box"><svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-u="0.22"></svg></div>
+          <span class="cap">Fold · 4x</span>
+        </div>
+        <div class="mark-fig">
+          <div class="mark-fig__box"><svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-u="1.15"></svg></div>
+          <span class="cap">Wave · 4x</span>
+        </div>
+        <div class="mark-fig">
+          <div class="mark-fig__box mark-fig__box--white"><svg class="sl-ai-mark m96" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-u="1.6" data-rm></svg></div>
+          <span class="cap">Reduced motion · 4x</span>
+        </div>
+      </div>
+      <div class="mark-figs mark-figs--sizes">
+        <div class="mark-fig">
+          <div class="mark-fig__box mark-fig__box--strip" data-strip></div>
+          <div class="mark-fig__box mark-fig__box--strip mark-fig__box--white" data-strip></div>
+          <span class="cap">Start · 0, 100, 200, 300, 500 ms · then the wave · 20 px</span>
+        </div>
+        <div class="mark-fig">
+          <div class="mark-fig__box mark-fig__box--row">
+            <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+            <svg class="sl-ai-mark m24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+          </div>
+          <div class="mark-fig__box mark-fig__box--row mark-fig__box--white">
+            <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+            <svg class="sl-ai-mark m24" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-loop></svg>
+          </div>
+          <span class="cap">Live · follows the player · 20 px and 24 px</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ─── STATES ───────────────────────────────────────────────── -->
+    <div id="states">
       <div class="section-h">States</div>
       <div class="grid">
         <div class="cell">
-          <span class="cap">Reduced motion · mark static · time counts</span>
-          <div class="sl-ai-loader">
-            <svg class="sl-ai-mark is-static" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <div class="sl-ai-loader__body"><span class="sl-ai-loader__label is-static" role="status">Mapping 12 fields</span><span class="sl-ai-loader__time" aria-hidden="true" data-elapsed>0.0s</span></div>
-            <button type="button" class="sl-btn">Stop</button>
+          <span class="cap">Time · starts at 5 seconds · minutes and seconds · the label and Stop do not move</span>
+          <div class="stack" style="width: 400px; max-width: 100%;">
+            <div data-row='{"label":"Mapping 12 fields","s":3,"stop":true,"phase":0,"inert":true}'></div>
+            <div data-row='{"label":"Mapping 12 fields","s":5,"stop":true,"phase":1,"inert":true}'></div>
+            <div data-row='{"label":"Mapping 12 fields","s":59,"stop":true,"phase":2,"inert":true}'></div>
+            <div data-row='{"label":"Mapping 12 fields","s":65,"stop":true,"phase":3,"inert":true}'></div>
+            <div data-row='{"label":"Mapping 12 fields","s":760,"stop":true,"phase":4,"inert":true}'></div>
           </div>
         </div>
         <div class="cell">
-          <span class="cap">Failed · alert row · Try again</span>
-          <div class="sl-ai-note sl-ai-note--alert" role="alert">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-            <span>Couldn’t generate the column descriptions.</span>
-            <button type="button" class="sl-btn">Try again</button>
+          <span class="cap">Label change · the new step replaces the label · the row does not change</span>
+          <div style="width: 400px; max-width: 100%;"><div data-steps='["Reading 4 columns","Writing column descriptions"]' data-row='{"label":"Reading 4 columns","live":true,"stop":true,"working":true}'></div></div>
+        </div>
+        <div class="cell cell--wide">
+          <span class="cap">Long label · one line at each width · the time shows only when the complete label and the time fit</span>
+          <div class="stack">
+            <div class="wrow"><span class="cap">560 px</span><div style="width: 560px; max-width: 100%;"><div data-row='{"label":"Generating descriptions for 48 columns of the orders table","s":65,"stop":true,"phase":2,"inert":true}'></div></div></div>
+            <div class="wrow"><span class="cap">480 px</span><div style="width: 480px; max-width: 100%;"><div data-row='{"label":"Generating descriptions for 48 columns of the orders table","s":65,"stop":true,"phase":2,"inert":true}'></div></div></div>
+            <div class="wrow"><span class="cap">400 px</span><div style="width: 400px; max-width: 100%;"><div data-row='{"label":"Generating descriptions for 48 columns of the orders table","s":65,"stop":true,"phase":2,"inert":true}'></div></div></div>
+            <div class="wrow"><span class="cap">320 px</span><div style="width: 320px; max-width: 100%;"><div data-row='{"label":"Generating descriptions for 48 columns of the orders table","s":65,"stop":true,"phase":2,"inert":true}'></div></div></div>
           </div>
+        </div>
+        <div class="cell">
+          <span class="cap">Narrow row · 330 px and 320 px · the default label is complete · no time</span>
+          <div class="stack">
+            <div style="width: 330px; max-width: 100%;"><div data-row='{"label":"Generating column descriptions","s":10,"stop":true,"phase":1,"inert":true}'></div></div>
+            <div style="width: 320px; max-width: 100%;"><div data-row='{"label":"Generating column descriptions","s":65,"stop":true,"phase":3,"inert":true}'></div></div>
+          </div>
+          <span class="cap">320 px · a short label has space for the time</span>
+          <div style="width: 320px; max-width: 100%;"><div data-row='{"label":"Mapping 12 fields","s":65,"stop":true,"phase":5,"inert":true}'></div></div>
+        </div>
+        <div class="cell">
+          <span class="cap">Failed · alert row · Retry · the row stays until the user acts</span>
+          <div style="width: 400px; max-width: 100%;"><div data-row='{"kind":"alert","label":"Couldn’t generate the column descriptions.","actions":[["Retry","retry"]],"inert":true}'></div></div>
+          <span class="cap">Failed · 320 px · the text is complete · Retry is below the text</span>
+          <div style="width: 320px; max-width: 100%;"><div data-row='{"kind":"alert","label":"Couldn’t generate the descriptions for the orders table.","actions":[["Retry","retry"]],"inert":true}'></div></div>
+        </div>
+        <div class="cell" data-motion="reduce">
+          <span class="cap">Reduced motion · Proposal · no fold and no wave · a cross-fade to the dots · a slow light passes · the time counts</span>
+          <div style="width: 400px; max-width: 100%;"><div data-row='{"label":"Mapping 12 fields","live":true,"stop":true,"working":true}'></div></div>
         </div>
       </div>
     </div>
 
     <div class="divider"></div>
 
-    <div>
+    <!-- ─── END OF THE TASK ──────────────────────────────────────── -->
+    <div id="end">
       <div class="section-h">End of the task <span class="meta">one slot · one change at a time</span></div>
-      <div class="frames">
-        <div class="cell">
-          <span class="cap">1 · Working</span>
-          <div class="sl-ai-loader">
-            <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <div class="sl-ai-loader__body"><span class="sl-ai-loader__label">SnapGPT is writing a draft</span><span class="sl-ai-loader__time" aria-hidden="true">6.4s</span></div>
-            <button type="button" class="sl-btn" tabindex="-1">Stop</button>
-          </div>
-        </div>
-        <div class="cell">
-          <span class="cap">2 · Mark stops</span>
-          <div class="sl-ai-loader">
-            <svg class="sl-ai-mark is-static" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <div class="sl-ai-loader__body"><span class="sl-ai-loader__label is-static">SnapGPT is writing a draft</span></div>
-          </div>
-        </div>
-        <div class="cell">
-          <span class="cap">3 · Cross-fade to the note · 200ms</span>
-          <div class="sl-ai-note">
-            <svg class="sl-ai-mark is-static" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <span>SnapGPT wrote this draft from the pipeline.</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="divider"></div>
-
-    <div>
-      <div class="section-h">In context</div>
+      <p class="lede">The moving dots and the tint are for work. At the end, the dots fade, the ground and the edge fade to 0, and a Lucide icon takes the place of the mark. The icon is <code>circle-check</code> for a result and <code>circle-stop</code> for a stop.</p>
+      <p class="lede">The dots do not open into the mark first, so the result does not wait.</p>
+      <p class="lede">The slot keeps its position, and the text is in the same status node. A note with one line of text is 40 px high, as the row. A longer text wraps and is never cut.</p>
       <div class="grid">
         <div class="cell">
-          <span class="cap">Editor · above the toolbar</span>
-          <div class="sl-ai-loader">
-            <svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-            <div class="sl-ai-loader__body"><span class="sl-ai-loader__label" role="status">SnapGPT is writing a draft</span><span class="sl-ai-loader__time" aria-hidden="true" data-elapsed>0.0s</span></div>
-            <button type="button" class="sl-btn">Stop</button>
-          </div>
+          <span class="cap">1 · Working</span>
+          <div data-row='{"label":"Writing column descriptions","s":14,"stop":true,"phase":3,"inert":true}'></div>
+          <span class="cap">2 · The dots fade to 0 · 120 ms</span>
+          <div data-row='{"label":"Writing column descriptions","s":14,"stop":true,"inert":true,"fade":true}'></div>
+          <span class="cap">3 · The ground fades to 0 · the note replaces the label, the time and Stop · 120 ms each</span>
+          <div data-row='{"kind":"note","icon":"done","label":"4 descriptions are ready for review."}'></div>
         </div>
         <div class="cell">
-          <span class="cap">SnapGPT panel · answer bubble · 16px mark</span>
-          <div class="chat">
-            <div class="u">Write documentation for this pipeline.</div>
-            <div class="bubble">
-              <div class="sl-ai-loader sl-ai-loader--bare">
-                <svg class="sl-ai-mark sl-ai-mark--sm" viewBox="0 0 24 24" aria-hidden="true" data-mark></svg>
-                <span class="sl-ai-loader__label" role="status">Thinking…</span>
-              </div>
-            </div>
+          <span class="cap">Stopped by the user · the work that is ready stays</span>
+          <div data-row='{"kind":"note","icon":"stopped","label":"You stopped the task. 2 of 4 descriptions are ready."}'></div>
+          <span class="cap">Stopped · 320 px · the text is complete</span>
+          <div style="width: 320px; max-width: 100%;"><div data-row='{"kind":"note","icon":"stopped","label":"You stopped the task. 2 of 4 descriptions are ready."}'></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ─── CHAT ─────────────────────────────────────────────────── -->
+    <div id="chat">
+      <div class="section-h">In SnapGPT <span class="tag">Proposal</span> <span class="meta">panel with agents · the row is in the thread · Stop is in the composer</span></div>
+      <p class="lede">The panel has no avatars, and the mark is the only AI identity. The row is in the thread. The composer has the only Stop: Send becomes Stop while SnapGPT works, in the same place, so the focus does not move.</p>
+      <p class="lede">The thread is <code>role="log"</code>. The row has no role, and the time is <code>aria-hidden</code>.</p>
+      <div class="grid">
+        <div class="cell">
+          <div class="demo-bar" id="chat-controls">
+            <span class="cap">Demo controls · not part of the UI</span>
+            <button type="button" class="demo-btn" data-chat="ask">Ask a question</button>
+            <button type="button" class="demo-btn" data-chat="fail">Ask a question that fails</button>
+            <button type="button" class="demo-btn" data-chat="reset">Reset</button>
+          </div>
+          <div class="gpt gpt--live" id="chat-live" aria-label="SnapGPT chat panel"></div>
+        </div>
+        <div class="cell">
+          <span class="cap">Composer · idle · Send</span>
+          <div class="gpt" data-composer-frame="idle"></div>
+          <span class="cap">Composer · SnapGPT works · Stop replaces Send · the agent menu is disabled</span>
+          <div class="gpt" data-composer-frame="busy"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ─── AGENTS ───────────────────────────────────────────────── -->
+    <div id="agents">
+      <div class="section-h">Agents <span class="tag">Proposal</span> <span class="meta">one mark · no agent colors · the name is the identity</span></div>
+      <p class="lede">The label has three parts: the name in Extra Bold, then the action and the object in Regular. On a SnapGPT surface, the name is SnapGPT until an agent is active, and then it is the agent. Outside SnapGPT, the label has no name.</p>
+      <p class="lede">The name is never cut. When the row is narrow, the end of the action is cut. Each agent uses the same mark and the same colors.</p>
+      <p class="lede">When Auto chose the agent, the row becomes the line "Auto chose Troubleshooter." at the moment the answer starts. The dots open into the mark, because the mark stays in that line. When the user chose the agent, there is no line, and the answer takes the place of the row.</p>
+      <p class="lede">Switch agent is in the line from the start. It is disabled until the answer ends, so the answer does not move.</p>
+      <p class="lede">A chat has one agent. In a later question of the same chat, there is no routing state: the row names the agent from its first frame. No new attribution line enters, and the answer takes the place of the row.</p>
+      <div class="grid">
+        <div class="cell"><span class="cap">1 · Routing · SnapGPT chooses the agent</span><div class="gpt" data-agent-frame="routing"></div></div>
+        <div class="cell"><span class="cap">2 · The agent works · only the label changes</span><div class="gpt" data-agent-frame="working"></div></div>
+        <div class="cell"><span class="cap">3 · The answer starts · the row becomes the attribution line</span><div class="gpt" data-agent-frame="answer"></div></div>
+        <div class="cell"><span class="cap">4 · Done · Switch agent is available · Send returns</span><div class="gpt" data-agent-frame="done"></div></div>
+        <div class="cell"><span class="cap">5 · Stopped before the answer · the question stays · Retry</span><div class="gpt" data-agent-frame="stopped"></div></div>
+        <div class="cell"><span class="cap">6 · Failed · a line with no ground · Retry</span><div class="gpt" data-agent-frame="failed"></div></div>
+        <div class="cell"><span class="cap">360 px panel · longest name · an action of 20 characters</span><div class="gpt gpt--360" data-agent-frame="narrow"></div></div>
+        <div class="cell">
+          <span class="cap">360 px panel · row of 327 px · each state</span>
+          <div class="xthread" style="width: 361px;">
+            <div data-row='{"agent":"SnapGPT","label":"is choosing the agent","s":2,"phase":0}'></div>
+            <div data-row='{"agent":"Troubleshooter","label":"is reading the runs of today","s":12,"phase":1}'></div>
+            <div data-row='{"agent":"Pipeline builder","label":"is planning the Mapper","s":12,"phase":2}'></div>
+            <div data-row='{"agent":"MCP server builder","label":"is reading Order lookup","s":65,"phase":3}'></div>
+            <div data-row='{"kind":"note","icon":"mark","label":"Auto chose <b>MCP server builder</b>.","actions":[["Switch agent","switch"]],"inert":true}'></div>
+            <div data-row='{"kind":"note","icon":"stopped","label":"You stopped this answer.","actions":[["Retry","retry"]],"inert":true}'></div>
+            <div data-row='{"kind":"alert","inline":true,"label":"MCP server builder couldn’t finish the answer.","actions":[["Retry","retry"]],"inert":true}'></div>
           </div>
         </div>
       </div>
     </div>
 
-    <dl class="spec">
-      <dt>mark</dt><dd>The SnapGPT mark (<code>assets/snapgpt-icon.svg</code>) in <code>--ai-accent</code>, at 35% opacity. Each of its six nodes has a 1.4px ring. <b>Never redraw the mark</b>; animate the rings only.</dd>
-      <dt>motion</dt><dd>Each ring goes 0 → 1 → 0 opacity on a <b>1.8s</b> cycle, ease-in-out, 300ms after the one before it, clockwise from the top node.</dd>
-      <dt>label</dt><dd>13/20 Medium, Indigo-900 (15:1 on <code>--ai-tint</code>). A band of <code>--ai-accent</code> crosses the text every 1.4s. Name the task: "Generating column descriptions". Name SnapGPT only on SnapGPT surfaces: "SnapGPT is writing a draft". Use "Thinking…" only where the task has no name.</dd>
-      <dt>time</dt><dd>Elapsed time in mono 12/18, Grey-800, tabular numbers: <code>4.2s</code>, then <code>1m 05s</code>. Starts when the task starts.</dd>
-      <dt>Stop</dt><dd>Tertiary sm button. Stop keeps what the AI already made. The focus stays on the control that started the task.</dd>
-      <dt>end</dt><dd>The loader and the result note are <b>one slot</b>. The mark stops. The row cross-fades into the note (<code>--duration-normal</code>, 200ms, <code>--ease-standard</code>). The slot takes the height of the note. One change at a time.</dd>
-      <dt>a11y</dt><dd>The label is <code>role="status"</code>, so it is the announcement and Stop is not read. The time is <code>aria-hidden</code>, so screen readers do not read every tick. A failure is <code>role="alert"</code> and stays until the user acts.</dd>
-      <dt>reduced motion</dt><dd>The mark is static at full opacity, the shimmer stops, the time still counts. The end changes with no animation.</dd>
-      <dt>vs spinner</dt><dd>Use this indicator wherever AI works on a task: SnapGPT, a table that the AI fills, a form, an editor. The task can take from a few seconds to a minute. Use the Spinner for other waits under 10 seconds.</dd>
+    <div class="divider"></div>
+
+    <!-- ─── TABLE ────────────────────────────────────────────────── -->
+    <div id="table">
+      <div class="section-h">In a table that the AI fills <span class="tag">Proposal</span> <span class="meta">Task variant · 40 px row · example texts</span></div>
+      <p class="lede">Focus: when the task starts, the focus moves to Stop, and then the trigger is disabled. At the end, the trigger is enabled first, and then the focus returns to it. A disabled control never has the focus.</p>
+      <div class="demo-bar" id="table-controls">
+        <span class="cap">Demo controls · not part of the UI</span>
+        <button type="button" class="demo-btn" data-table="fail">Run with a failure</button>
+        <button type="button" class="demo-btn" data-table="reset">Reset</button>
+      </div>
+      <div class="data-table" id="table-live">
+        <div class="dt-toolbar">
+          <span class="count">4 columns</span>
+          <span class="vpipe"></span>
+          <button type="button" class="tb-link" id="table-run"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icon="sparkles"></svg>Generate descriptions</button>
+        </div>
+        <div class="dt-slot" id="table-slot" hidden></div>
+        <table class="dt-tbl" id="table-region">
+          <thead><tr><th style="width: 26%;">Column</th><th style="width: 16%;">Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">order_id</td><td>Integer</td><td data-desc="Unique ID of the order."></td></tr>
+            <tr><td class="mono">customer_email</td><td>String</td><td data-desc="Email address of the customer who placed the order."></td></tr>
+            <tr><td class="mono">order_total</td><td>Number</td><td data-desc="Total amount of the order, with tax."></td></tr>
+            <tr><td class="mono">created_at</td><td>Timestamp</td><td data-desc="Date and time when the order was created, in UTC."></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <dl class="spec" id="spec">
+      <dt>row</dt><dd>One line of <b>40 px</b> at each width, on <code>--ai-tint</code> with a 1 px edge in <code>--sl-ai-300</code>. The order is the mark, 8 px, the label, then the time and Stop on the right. Bare is 22 px and has no ground.</dd>
+      <dt>spacing</dt><dd>The mark is 12 px from the edge. The text of Stop, or the time, is 12 px from the edge. The time is 16 px from the text of Stop.</dd>
+      <dt>one line</dt><dd>The label, the time and Stop share one baseline. The mark, the time and Stop have their center on the center of the row.</dd>
+      <dt>label</dt><dd>Body, 14/22 Regular, <code>--color-text-body</code>, one line. While AI works, a shimmer of <code>--ai-accent</code> crosses the label in 1.4s, the period of the wave. It stops with reduced motion. A label that is longer than the row ends with an ellipsis. The status node and <code>title</code> have the complete text.</dd>
+      <dt>label text</dt><dd>Name the task and start with the verb: "Generating column descriptions". Keep the label under 40 characters. Use "Thinking…" only where the task has no name.</dd>
+      <dt>agent label text</dt><dd>In a 360 px panel, the longest agent name leaves about 20 characters for the action. Put the verb and the main word of the object first: "is listing pipelines".</dd>
+      <dt>agent</dt><dd><span class="tag">Proposal</span> On SnapGPT surfaces: the name in Extra Bold, then the action and the object in Regular. The name is SnapGPT until an agent is active, and it is never cut. No agent colors and no agent icons.</dd>
+      <dt>time</dt><dd>Minutes and seconds, from 5 seconds: <code>0:05</code>, <code>0:59</code>, <code>1:05</code>, <code>12:40</code>. Small, 12 px, in the type of the row, <code>--sl-grey-800</code>. Each digit has a slot of 0.652 em.</dd>
+      <dt>time and width</dt><dd>The time shows only when the complete label and the time fit on the line. The time never cuts the label, so the row needs no width limit.</dd>
+      <dt>mark</dt><dd>The SnapGPT mark (<code>assets/snapgpt-icon.svg</code>) in <code>--ai-accent</code>, at full strength, 20 px. At rest and as an icon, <b>never redraw the mark.</b> A mark that moves is never smaller than 20 px.</dd>
+      <dt>dots</dt><dd><span class="tag">Proposal</span> Three dots of radius 2.6 in the 24-unit box, at x 4.6, 12 and 19.4 on the center line, in <code>--ai-accent</code>. At 20 px, a dot is 4.3 px.</dd>
+      <dt>start</dt><dd>The nodes fold in pairs into the three dots in <b>500 ms</b>: the two left nodes, the top and bottom nodes, the two right nodes. The mark fades in the first 250 ms.</dd>
+      <dt>motion</dt><dd>The dots move 1.5 px up and down in a wave, from left to right. One cycle is <b>1.4 s</b>. The wave starts 300 ms after the fold. Only the mark moves.</dd>
+      <dt>label change</dt><dd>When the step changes, the label fades to 0 and the new label fades to 1 (120 ms each).</dd>
+      <dt>Stop</dt><dd>Button, tertiary, small, in the row. Stop keeps the work that is ready. In SnapGPT, the composer has Stop in the place of Send, and the row has none.</dd>
+      <dt>hover</dt><dd><span class="tag">Proposal</span> On the tint and on the alert ground, the hover color is Teal-700, because Teal-600 has 4.19:1.</dd>
+      <dt>failure</dt><dd>The alert row replaces the row in the same slot: <code>--color-background-alert</code> with a 1 px edge in <code>--sl-red-300</code>, the JellyRoll banner recipe. The text says what failed and is never cut. The action is <b>Retry</b>, and it goes below the text when the two do not fit on one line.</dd>
+      <dt>failure in a chat</dt><dd><span class="tag">Proposal</span> In a chat thread, the failure is a line with no ground, as the stopped line. It has the alert icon, the text with the agent name, then Retry.</dd>
+      <dt>end</dt><dd>The dots fade to 0 (120 ms). Then the ground and the edge fade to 0, and the note replaces the label, the time and Stop. A Lucide icon takes the place of the mark: <code>circle-check</code> in <code>--color-text-success</code>, or <code>circle-stop</code> in <code>--sl-grey-800</code>.</dd>
+      <dt>end with the mark</dt><dd>Where the mark stays, as in "Auto chose Troubleshooter.", the wave stops in 300 ms and the dots open into the mark in 500 ms.</dd>
+      <dt>words</dt><dd><b>Stop</b> and <b>Retry</b>. Retry sends the same request again, after a failure and after a stop. "Try again" is only for a request that the user changes first (Agent recovery, path A).</dd>
+      <dt>focus</dt><dd>A disabled control never has the focus. When the task starts, the focus moves to Stop, and then the trigger is disabled. At the end, the trigger is enabled first, and then the focus returns to it.</dd>
+      <dt>focus after a failure</dt><dd>The focus moves from Stop to Retry. Retry starts the task again, and the focus moves to Stop.</dd>
+      <dt>focus ring</dt><dd>The ring uses <code>:focus-visible</code>. After a start with the mouse, Stop has the focus and shows no ring.</dd>
+      <dt>focus in SnapGPT</dt><dd>Send and Stop are one button, so the focus does not move at the start. When Stop becomes a disabled Send, the focus moves to the message field.</dd>
+      <dt>roles</dt><dd>Outside a chat, the label is <code>role="status"</code> and a failure is <code>role="alert"</code>. In a chat, the thread is <code>role="log"</code> <span class="tag">Proposal</span> and the row has no role.</dd>
+      <dt>names</dt><dd>The time is <code>aria-hidden</code>. Stop has <code>aria-describedby</code> with the label.</dd>
+      <dt>status node</dt><dd>Put the status node in the page first, with no text. Then set its text. Use the same node for each label and for the note.</dd>
+      <dt>reduced motion</dt><dd><span class="tag">Proposal</span> No fold and no wave: the mark cross-fades to the three dots in 200 ms. A light in <code>--ai-accent-strong</code> passes from dot to dot, 2.4 s for each cycle. The shimmer stops. The label and the end change with no fade, and the time counts.</dd>
+      <dt>forced colors</dt><dd><span class="tag">Proposal</span> The row shows a 1 px border, and the mark and the dots use the text color. Stop and Retry have an underline.</dd>
+      <dt>proposals</dt><dd>New against JellyRoll, each one for approval:
+        <ul>
+          <li>The fold and the wave, which change the shape of the mark while AI works.</li>
+          <li>The token <code>--ai-accent-strong</code> for <code>--sl-ai-900</code>.</li>
+          <li>The edge of the row in <code>--sl-ai-300</code>.</li>
+          <li>The agent label, the note with a Lucide icon, and the time format.</li>
+          <li>Stop only in the composer of SnapGPT, and the failure line in a chat.</li>
+          <li>Teal-700 for hover on a tinted ground.</li>
+          <li><code>role="log"</code> on the chat thread.</li>
+          <li>The slow fade with reduced motion, and the forced-colors rules.</li>
+          <li>The example texts of the notes.</li>
+        </ul>
+      </dd>
+      <dt>when to use</dt><dd>Use this indicator where AI works on a task that takes from a few seconds to some minutes. Use the Spinner for other waits under 10 seconds.</dd>
     </dl>
   </div>
+
   <script>
   (function () {
     // The gallery renders previews in a shadow root; scope to it. Standalone: document.
     var ROOT = (document.currentScript && document.currentScript.getRootNode())
             || (document.querySelector('#previewRender, .preview-render') || {}).shadowRoot
             || document;
-    var ring = [[13.15, 5.00], [18.58, 9.51], [17.43, 16.50], [10.84, 19.00], [5.42, 14.48], [6.57, 7.50]];
-    var src = ROOT.querySelector('#sl-ai-mark-path');
-    var d = src ? src.getAttribute('d') : '';
-    // Each mark gets its own copy of the path, so it works in the gallery's shadow root.
-    ROOT.querySelectorAll('[data-mark]').forEach(function (svg) {
-      var html = '<path class="b" d="' + d + '"></path>';
-      ring.forEach(function (p) { html += '<circle class="n" cx="' + p[0] + '" cy="' + p[1] + '" r="2.44"></circle>'; });
-      svg.innerHTML = html;
+    var $ = function (s, el) { return (el || ROOT).querySelector(s); };
+    var $$ = function (s, el) { return Array.prototype.slice.call((el || ROOT).querySelectorAll(s)); };
+    var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var FIXED = null;
+    function el(html) { var t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; }
+    function esc(t) { return String(t).replace(/[<>&]/g, ''); }
+
+    // ─── Mark ────────────────────────────────────────────────────────
+    // Node centers, computed from the path (a circle fit of each node hole).
+    var NODES = [[13.1542, 5.0089], [18.5806, 9.5107], [17.4260, 16.5020], [10.8445, 18.9912], [5.4180, 14.4839], [6.5731, 7.4950]];
+    // Fold, wave. Each node goes to one of three dots: [node, dot].
+    var PAIRS = [[5, 0], [4, 0], [0, 1], [3, 1], [1, 2], [2, 2]], XS = [4.6, 12, 19.4], C = 12, TAU = 2 * Math.PI;
+    var FOLD = 0.5, RFADE = 0.2, CALM = 0.3, OPEN = 0.5;
+    var D = ($('#sl-ai-mark-path') || { getAttribute: function () { return ''; } }).getAttribute('d');
+    function clamp(u) { return u < 0 ? 0 : u > 1 ? 1 : u; }
+    function smooth(u) { u = clamp(u); return u * u * (3 - 2 * u); }
+    function seg(t, a, b) { return smooth((t - a) / (b - a)); }
+    function lerp(a, b, k) { return a + (b - a) * k; }
+    function bump(p) { p -= Math.floor(p); return p < .3 ? smooth(p / .3) : p < .6 ? 1 - smooth((p - .3) / .3) : 0; }
+    function markInner() {
+      var dots = ''; for (var i = 0; i < 6; i++) dots += '<circle class="sl-ai-mark__dot" r="0"></circle>';
+      return '<path class="sl-ai-mark__base" d="' + D + '"></path>' + dots;
+    }
+    // One frame. u: seconds since the work started. v: seconds since the return to the mark started (or null).
+    function paint(svg, u, rm, v) {
+      var base = svg.firstChild, dots = svg.childNodes;
+      var k = rm ? seg(u, 0, RFADE) : seg(u, 0, FOLD), a = rm ? seg(u, RFADE, RFADE + CALM) : seg(u, FOLD, FOLD + CALM);
+      if (v != null) { a *= 1 - seg(v, 0, CALM); k = Math.min(k, 1 - (rm ? seg(v, 0, RFADE) : seg(v, CALM, CALM + OPEN))); }
+      var kp = rm ? (k > 0 ? 1 : 0) : k;
+      base.style.opacity = (rm ? 1 - k : 1 - smooth(k / .5)).toFixed(3);
+      for (var i = 0; i < 6; i++) {
+        var n = NODES[PAIRS[i][0]], j = PAIRS[i][1], c = dots[i + 1];
+        var y = C + (rm ? 0 : a * 1.8 * Math.sin(TAU * (u / 1.4 - j * .16)));
+        var mix = rm ? a * bump(u / 2.4 - j / 6) : 0;
+        c.setAttribute('cx', lerp(n[0], XS[j], kp).toFixed(3));
+        c.setAttribute('cy', lerp(n[1], y, kp).toFixed(3));
+        c.setAttribute('r', lerp(3, 2.6, kp).toFixed(3));
+        c.style.opacity = (rm ? k : smooth(k / .35)).toFixed(3);
+        c.style.fill = mix > .01 ? 'color-mix(in srgb, var(--ai-accent-strong) ' + Math.round(mix * 100) + '%, currentColor)' : '';
+      }
+    }
+    function isRM(svg) { return REDUCED || !!svg.closest('[data-motion="reduce"]'); }
+    function fillMarks(scope) {
+      $$('[data-mark]', scope).forEach(function (svg) {
+        if (svg.firstChild) return;
+        svg.innerHTML = markInner();
+        var u = svg.getAttribute('data-u');
+        paint(svg, u == null ? 0 : +u, svg.hasAttribute('data-rm') || isRM(svg), null);
+      });
+    }
+    // Start: 0, 100, 200, 300 and 500 ms, then one frame of the wave.
+    $$('[data-strip]').forEach(function (box) {
+      box.innerHTML = [0, .1, .2, .3, .5, 1.15].map(function (u) { return '<svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark data-u="' + u + '"></svg>'; }).join('');
     });
+    // One loop for each mark that moves. A working mark starts when it enters the page.
+    var LOOP = 6.5, BACK = 5, running = false;
+    // One clock for each data-loop mark: 1 s at rest, then the loop. The player controls it.
+    var REST = 1, CYCLE = REST + LOOP, PL = { on: true, speed: 1, t: 0, last: 0, ui: null };
+    function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
+    function frame(now) {
+      var marks = $$('.sl-ai-mark--working, .sl-ai-mark[data-loop]');
+      if (!marks.length) { running = false; return; }
+      if (PL.last && PL.on) PL.t += (now - PL.last) * PL.speed / 1000;
+      PL.last = now;
+      if (PL.ui) PL.ui(PL.t % CYCLE);
+      marks.forEach(function (svg) {
+        if (!svg.firstChild) svg.innerHTML = markInner();
+        if (!svg._t0) svg._t0 = now;
+        var u = (now - svg._t0) / 1000, v = null;
+        if (svg.hasAttribute('data-loop')) { u = Math.max(0, PL.t % CYCLE - REST); if (u > BACK) v = u - BACK; }
+        else if (svg._back) v = (now - svg._back) / 1000;
+        paint(svg, u, isRM(svg), v);
+      });
+      if (ROOT === document || (ROOT.host && ROOT.host.isConnected)) requestAnimationFrame(frame); else running = false;
+    }
+
+    // ─── Lucide icons (v0.468.0), inline ─────────────────────────────
+    var ICONS = {
+      'octagon-alert': '<path d="M12 16h.01"></path><path d="M12 8v4"></path><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path>',
+      'play': '<polygon points="6 3 20 12 6 21 6 3"></polygon>',
+      'pause': '<rect x="14" y="4" width="4" height="16" rx="1"></rect><rect x="6" y="4" width="4" height="16" rx="1"></rect>',
+      'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path>',
+      'circle-check': '<circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path>',
+      'circle-stop': '<circle cx="12" cy="12" r="10"></circle><rect x="9" y="9" width="6" height="6" rx="1"></rect>',
+      'asterisk': '<path d="M12 6v12"></path><path d="M17.196 9 6.804 15"></path><path d="m6.804 9 10.392 6"></path>',
+      'plus': '<path d="M5 12h14"></path><path d="M12 5v14"></path>',
+      'folder': '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path>',
+      'arrow-right': '<path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>',
+      'square': '<rect width="18" height="18" x="3" y="3" rx="2"></rect>',
+      'chevron-down': '<path d="m6 9 6 6 6-6"></path>',
+      'messages-square': '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"></path><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"></path>',
+      'external-link': '<path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>',
+      'ellipsis-vertical': '<circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle>',
+      'x': '<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>',
+      'sparkles': '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path>'
+    };
+    function icon(name, cls) { return '<svg class="lu' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>'; }
+    function fillIcons(scope) {
+      $$('[data-icon]', scope).forEach(function (svg) { if (!svg.firstChild) svg.innerHTML = ICONS[svg.getAttribute('data-icon')] || ''; });
+      $$('[data-lu]', scope).forEach(function (s) { if (!s.firstChild) s.innerHTML = icon(s.getAttribute('data-lu')); });
+    }
+
+    // ─── One row function. Each frame of this page comes from it. ────
+    // Time: nothing before 5 seconds, then minutes and seconds. Each digit is in a slot.
+    function fmt(s) { if (s == null || s < 5) return ''; s = Math.floor(s); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
+    function timeHTML(s) { return fmt(s).replace(/\d/g, function (d) { return '<span>' + d + '</span>'; }); }
+    function setTime(node, s) { var h = timeHTML(s); if (node.getAttribute('data-v') !== h) { node.innerHTML = h; node.setAttribute('data-v', h); } }
+    function labelParts(o) {
+      if (o.agent) return { cls: 'sl-ai-loader__label sl-ai-loader__label--agent', html: '<b class="sl-ai-loader__agent">' + o.agent + '</b> <span class="sl-ai-loader__action">' + o.label + '</span>' };
+      return { cls: 'sl-ai-loader__label', html: o.label };
+    }
+    function leadHTML(o, kind) {
+      if (kind === 'working' || o.icon === 'mark') {
+        // A static frame shows the wave at a fixed moment. o.phase (0 to 5) selects the moment. o.fade: the dots fade.
+        var u = kind !== 'working' ? 0 : o.phase == null ? 1.15 : 0.8 + o.phase * 0.233;
+        return '<svg class="sl-ai-mark sl-ai-loader__lead' + (o.working ? ' sl-ai-mark--working' : '') + (o.fade ? ' sl-ai-mark--resting" style="opacity:.25' : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"' + (o.working ? '' : ' data-mark data-u="' + u + '"') + '>' + (o.working ? markInner() : '') + '</svg>';
+      }
+      var mod = kind === 'alert' ? 'alert' : o.icon === 'stopped' ? 'stopped' : 'done';
+      var name = { alert: 'octagon-alert', stopped: 'circle-stop', done: 'circle-check' }[mod];
+      return '<svg class="sl-ai-loader__icon sl-ai-loader__icon--' + mod + ' sl-ai-loader__lead" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + ICONS[name] + '</svg>';
+    }
+    function btnHTML(a, o) {   // a = [text, action, style, disabled]
+      return '<button type="button" class="sl-btn sl-btn--' + (a[2] === 'secondary' ? 'secondary' : 'tertiary') + ' sl-btn--sm" data-action="' + a[1] + '"' +
+        (a[1] === 'stop' && o.id ? ' aria-describedby="' + o.id + '"' : '') + (a[3] ? ' disabled' : '') + (o.inert ? ' tabindex="-1"' : '') + '>' + a[0] + '</button>';
+    }
+    function rowHTML(o) {
+      var kind = o.kind || 'working', lp = labelParts(o);
+      var acts = (o.actions || []).slice(); if (kind === 'working' && o.stop) acts.push(['Stop', 'stop']);
+      var actions = acts.length ? '<span class="sl-ai-loader__actions">' + acts.map(function (a) { return btnHTML(a, o); }).join('') + '</span>' : '';
+      var time = '';
+      if (kind === 'working' && o.time !== false) time = o.timeRaw != null
+        ? '<span class="sl-ai-loader__time ' + (o.timeCls || '') + '" aria-hidden="true">' + o.timeRaw + '</span>'
+        : '<span class="sl-ai-loader__time" aria-hidden="true" data-time>' + timeHTML(o.s) + '</span>';
+      var label = '<span class="' + lp.cls + '"' + (o.labelRole ? ' role="' + o.labelRole + '"' : '') + (o.id ? ' id="' + o.id + '"' : '') + '>' + lp.html + '</span>';
+      var cls = 'sl-ai-loader sl-ai-loader--' + kind + (o.inline ? ' sl-ai-loader--inline' : '') + (o.bare ? ' sl-ai-loader--bare' : '') + (o.cls ? ' ' + o.cls : '');
+      var attrs = (o.role ? ' role="' + o.role + '"' : '') + (o.edge ? ' style="--ai-edge:' + o.edge + '"' : '');
+      if (kind === 'working') return '<div class="' + cls + '"' + attrs + '>' + leadHTML(o, kind) + '<span class="sl-ai-loader__body">' + label + time + '</span>' + actions + '</div>';
+      return '<div class="' + cls + '"' + attrs + '>' + leadHTML(o, kind) + '<span class="sl-ai-loader__body">' + label + actions + '</span></div>';
+    }
+    // A label that is cut has its complete text in title.
+    function markCut(scope) {
+      $$('.sl-ai-loader--working .sl-ai-loader__label', scope).forEach(function (label) {
+        var part = $('.sl-ai-loader__action', label) || label;
+        if (part.scrollWidth > part.clientWidth) label.setAttribute('title', label.textContent); else label.removeAttribute('title');
+      });
+    }
+    function swapLabel(row, o) {
+      var label = $('.sl-ai-loader__label', row), lp = labelParts(o);
+      var set = function () { label.className = lp.cls; label.innerHTML = lp.html; label.style.opacity = ''; markCut(row.parentNode); };
+      if (REDUCED) { set(); return; }
+      label.style.opacity = '0';
+      setTimeout(set, 120);
+    }
+    // The end of the work, in the same element: the dots stop, then the note or the alert replaces the content.
+    // The label node stays, so a status node announces the new text.
+    function settleRow(row, o, after) {
+      var swap = function () {
+        if (!row.isConnected) return;
+        var n = el(rowHTML(o)), label = $('.sl-ai-loader__label', row), body = $('.sl-ai-loader__body', row);
+        var nlabel = $('.sl-ai-loader__label', n), nacts = $('.sl-ai-loader__actions', n);
+        $$('.sl-ai-loader__time, .sl-ai-loader__actions', row).forEach(function (x) { x.remove(); });
+        row.replaceChild(n.firstElementChild, row.firstElementChild);
+        label.className = nlabel.className; label.innerHTML = nlabel.innerHTML; label.removeAttribute('title'); label.style.opacity = '';
+        if (nacts) body.appendChild(nacts);
+        row.className = n.className;
+        fillMarks(row);
+        if (after) after(row);
+      };
+      if (REDUCED) { swap(); return; }
+      var mark = $('.sl-ai-mark', row);
+      if (mark && o.icon === 'mark') { mark._back = performance.now(); setTimeout(swap, (CALM + OPEN) * 1000); return; }
+      if (mark) mark.classList.add('sl-ai-mark--resting');
+      setTimeout(function () { row.classList.add('is-swapping'); setTimeout(swap, 120); }, 120);
+    }
+
+    // Static frames: data-row holds the state of one row.
+    $$('[data-row]').forEach(function (node) {
+      var o = JSON.parse(node.getAttribute('data-row'));
+      if (o.live) o.s = FIXED != null ? FIXED : 0;
+      var row = el(rowHTML(o));
+      if (o.live) row.setAttribute('data-live', '');
+      if (node.hasAttribute('data-steps')) row.setAttribute('data-steps', node.getAttribute('data-steps'));
+      node.replaceWith(row);
+    });
+    fillMarks(); fillIcons(); markCut();
+    (function player() {
+      var pl = $('[data-player]'); if (!pl) return;
+      var play = $('[data-pl="play"]', pl), replay = $('[data-pl="replay"]', pl), scrub = $('[data-pl="scrub"]', pl), phase = $('[data-pl="phase"]', pl);
+      function setPlay() { play.innerHTML = icon(PL.on ? 'pause' : 'play') + (PL.on ? 'Pause' : 'Play'); play.setAttribute('aria-label', PL.on ? 'Pause' : 'Play'); }
+      replay.innerHTML = icon('rotate-ccw') + 'Replay';
+      setPlay();
+      var dragging = false;
+      PL.ui = function (m) {
+        if (!dragging) scrub.value = Math.round(m * 1000);
+        var name = m < REST ? 'Rest' : m < REST + 0.5 ? 'Fold' : m < REST + BACK ? 'Wave' : m < REST + BACK + 0.8 ? 'Return' : 'Rest';
+        phase.textContent = name + ' · ' + m.toFixed(1) + ' s';
+      };
+      play.addEventListener('click', function () { PL.on = !PL.on; setPlay(); });
+      replay.addEventListener('click', function () { PL.t = 0; PL.on = true; setPlay(); });
+      scrub.addEventListener('pointerdown', function () { dragging = true; });
+      scrub.addEventListener('pointerup', function () { dragging = false; });
+      scrub.addEventListener('input', function () { PL.t = scrub.value / 1000; PL.on = false; setPlay(); PL.ui(PL.t); });
+      $$('[data-speed]', pl).forEach(function (b) {
+        b.addEventListener('click', function () {
+          PL.speed = +b.getAttribute('data-speed');
+          $$('[data-speed]', pl).forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+        });
+      });
+    })();
+    kick();
+    function onResize() { if (ROOT.host && !ROOT.host.isConnected) { window.removeEventListener('resize', onResize); return; } markCut(); }
+    window.addEventListener('resize', onResize);
 
     var t0 = Date.now();
-    function fmt(s) { if (s < 60) return s.toFixed(1) + 's'; var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + 'm ' + (r < 10 ? '0' : '') + r + 's'; }
-    var els = ROOT.querySelectorAll('[data-elapsed]');
-    var id = setInterval(function () {
-      if (!els.length || !els[0].isConnected) { clearInterval(id); return; }
-      var s = ((Date.now() - t0) / 1000) % 90;
-      els.forEach(function (e) { e.textContent = fmt(s); });
-    }, 100);
+    var liveTimes = $$('[data-live] [data-time]');
+    var tick = setInterval(function () {
+      if (!liveTimes.length || !liveTimes[0].isConnected) { clearInterval(tick); return; }
+      var s = FIXED != null ? FIXED : ((Date.now() - t0) / 1000) % 90;
+      liveTimes.forEach(function (n) { setTime(n, s); });
+    }, 250);
+    $$('[data-steps]').forEach(function (row) {
+      var steps = JSON.parse(row.getAttribute('data-steps')), i = 0;
+      var id = setInterval(function () { if (!row.isConnected) { clearInterval(id); return; } i = (i + 1) % steps.length; swapLabel(row, { label: steps[i] }); }, 3600);
+    });
+
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { markCut(); });
+
+    // ─── SnapGPT panel with agents ───────────────────────────────────
+    function markSVG() { return '<svg class="sl-ai-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-mark></svg>'; }
+    function headHTML() {
+      return '<div class="gpt__head"><span class="gpt__title">Snap<b>GPT</b></span>' +
+        '<button type="button" class="gpt__hd" aria-label="Chat history">' + icon('messages-square') + '</button><button type="button" class="gpt__hd" aria-label="More options">' + icon('ellipsis-vertical') + '</button>' +
+        '<button type="button" class="gpt__hd" aria-label="Pop out">' + icon('external-link') + '</button><button type="button" class="gpt__hd" aria-label="Close">' + icon('x') + '</button></div>';
+    }
+    function composerHTML(o) {
+      var ti = o.live ? '' : ' tabindex="-1"';
+      return '<div class="gpt__comp"><div class="gpt__box">' +
+        '<textarea class="gpt__field" rows="1" aria-label="Message to SnapGPT" placeholder="Ask SnapGPT…"' + (o.live ? '' : ' tabindex="-1" readonly') + '></textarea>' +
+        '<div class="gpt__bar">' +
+        '<button type="button" class="gpt__ib" aria-label="Add context"' + ti + '>' + icon('plus') + '</button>' +
+        '<button type="button" class="gpt__pill" data-pill' + (o.busy ? ' disabled' : '') + ti + '>' + markSVG() + '<span data-pill-t>' + o.pill + '</span>' + icon('chevron-down') + '</button>' +
+        '<button type="button" class="gpt__ib" aria-label="Project"' + ti + '>' + icon('folder') + '</button>' +
+        '<button type="button" class="gpt__send' + (o.busy ? ' is-stop' : '') + '" data-send aria-label="' + (o.busy ? 'Stop generating' : 'Send') + '"' + (o.busy ? '' : ' aria-disabled="true"') + ti + '>' + sendSVG(o.busy) + '</button>' +
+        '</div></div></div>';
+    }
+    var SEND_SVG = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="29" height="29" rx="14.5" stroke="url(#sg-a2-b)" stroke-width="3"/><path d="M10.1667 16H21.8334" stroke="url(#sg-a2-l)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 10.1667L21.8333 16L16 21.8334" stroke="url(#sg-a2-a)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var STOP_SVG = '<svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="1.5" y="1.5" width="29" height="29" rx="14.5" stroke="url(#sg-stop-b)" stroke-width="3"/><rect x="10" y="10" width="12" height="12" rx="2" fill="url(#sg-stop-sq)"/></svg>';
+    function sendSVG(stop) { return stop ? STOP_SVG : SEND_SVG; }
+    function u(text) { return '<div class="gpt__u">' + text + '</div>'; }
+    function a(inner, busy) { return '<div class="gpt__a"' + (busy ? ' aria-busy="true"' : '') + '>' + inner + '</div>'; }
+    var QUESTION = 'Why did Orders sync fail last night?';
+    var ANSWER = 'Orders sync failed on Nov 17 at 02:10. The failed Snap is Snowflake Insert. 12 of 480 documents have no account_id, and the target column requires it.';
+    var ATTR = 'Auto chose <b>Troubleshooter</b>.';
+    var STOPPED = { kind: 'note', icon: 'stopped', label: 'You stopped this answer.', actions: [['Retry', 'retry']] };
+    function attr(disabled, inert) { return { kind: 'note', icon: 'mark', label: ATTR, actions: [['Switch agent', 'switch', null, disabled]], inert: inert }; }
+    var AFRAMES = {
+      routing: { pill: 'Auto', busy: true, thread: u(QUESTION) + rowHTML({ agent: 'SnapGPT', label: 'is choosing the agent', s: 1, phase: 0 }) },
+      working: { pill: 'Troubleshooter', busy: true, thread: u(QUESTION) + rowHTML({ agent: 'Troubleshooter', label: 'is reading the run log', s: 7, phase: 2 }) },
+      answer: { pill: 'Troubleshooter', busy: true, thread: u(QUESTION) + rowHTML(attr(true, true)) + a('<p>Orders sync failed on Nov 17 at 02:10. The failed</p>', true) },
+      done: { pill: 'Troubleshooter', busy: false, thread: u(QUESTION) + rowHTML(attr(false, true)) + a('<p>' + ANSWER + '</p>') },
+      stopped: { pill: 'Troubleshooter', busy: false, thread: u(QUESTION) + rowHTML({ kind: 'note', icon: 'stopped', label: STOPPED.label, actions: STOPPED.actions, inert: true }) },
+      failed: { pill: 'Pipeline builder', busy: false, thread: u('Add a Mapper before Snowflake Insert.') + rowHTML({ kind: 'alert', inline: true, label: 'Pipeline builder couldn’t finish the answer.', actions: [['Retry', 'retry']], inert: true }) },
+      narrow: { pill: 'MCP server builder', busy: true, thread: u('Which pipelines can this server use?') + rowHTML({ agent: 'MCP server builder', label: 'is listing pipelines', s: 12, phase: 4 }) }
+    };
+    $$('[data-agent-frame]').forEach(function (node) {
+      var f = AFRAMES[node.getAttribute('data-agent-frame')];
+      node.innerHTML = '<div class="gpt__thread">' + f.thread + '</div>' + composerHTML(f);
+    });
+    $$('[data-composer-frame]').forEach(function (node) {
+      var busy = node.getAttribute('data-composer-frame') === 'busy';
+      node.innerHTML = '<div class="gpt__thread" style="padding-bottom:0"></div>' + composerHTML({ pill: busy ? 'Troubleshooter' : 'Auto', busy: busy });
+    });
+    fillMarks(); markCut();
+
+    (function chat() {
+      var panel = $('#chat-live'); if (!panel) return;
+      panel.innerHTML = headHTML() + '<div class="gpt__thread" role="log" aria-label="Conversation" tabindex="0"></div>' + composerHTML({ pill: 'Auto', live: true });
+      fillMarks(panel);
+      var thread = $('.gpt__thread', panel), field = $('.gpt__field', panel), send = $('[data-send]', panel), pill = $('[data-pill]', panel), pillT = $('[data-pill-t]', panel);
+      var timers = [], state = 'idle', row = null, note = null, answer = null, t0 = 0, tick = null, words = [], wi = 0, spoken = [], agent = null;
+      function say(t) { spoken.push(t); }
+      function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+      function clear() { timers.forEach(clearTimeout); timers = []; clearInterval(tick); }
+      function busy() { return state === 'routing' || state === 'working' || state === 'streaming'; }
+      function bottom() { thread.scrollTop = thread.scrollHeight; }
+      // Send and Stop are one button. When Stop becomes a disabled Send, the focus moves to the message field.
+      function sync() {
+        var b = busy(), ready = !b && field.value.trim() !== '';
+        send.className = 'gpt__send' + (b ? ' is-stop' : '');
+        send.setAttribute('aria-label', b ? 'Stop generating' : 'Send');
+        send.innerHTML = sendSVG(b);
+        if (!b && !ready) { if (ROOT.activeElement === send) field.focus(); send.setAttribute('aria-disabled', 'true'); } else send.removeAttribute('aria-disabled');
+        pill.disabled = b;
+        panel.setAttribute('data-state', state);
+      }
+      function start(fail, reuse) {
+        clear();
+        if (!reuse) { var q = field.value.trim() || QUESTION; field.value = ''; thread.insertAdjacentHTML('beforeend', u(esc(q))); }
+        else if (row) row.remove();
+        note = null; answer = null;
+        // A chat has one agent. After the first answer, the row names the agent from its first frame.
+        row = el(rowHTML(agent ? { agent: agent, label: 'is reading the run log', s: 0, working: true } : { agent: 'SnapGPT', label: 'is choosing the agent', s: 0, working: true }));
+        thread.appendChild(row); state = agent ? 'working' : 'routing'; pillT.textContent = agent || 'Auto'; sync(); bottom(); kick();
+        say(agent ? agent + ' is reading the run log' : 'SnapGPT is choosing the agent');
+        t0 = Date.now();
+        var time = $('[data-time]', row);
+        tick = setInterval(function () { setTime(time, (Date.now() - t0) / 1000); }, 250);
+        if (!agent) later(function () { state = 'working'; pillT.textContent = 'Troubleshooter'; sync(); swapLabel(row, { agent: 'Troubleshooter', label: 'is reading the run log' }); say('Troubleshooter is reading the run log'); }, 1400);
+        if (fail) { later(failNow, 4200); return; }
+        later(function () { swapLabel(row, { agent: 'Troubleshooter', label: 'is reading the Snaplex log' }); say('Troubleshooter is reading the Snaplex log'); }, 4200);
+        later(handoff, 7400);
+      }
+      function handoff() {
+        // The row becomes the attribution line, in the same slot. The answer card enters below it.
+        clearInterval(tick); state = 'streaming'; sync();
+        if (agent) {
+          // No new attribution line: the answer takes the place of the row.
+          answer = el(a('<p></p>', true)); row.replaceWith(answer); row = null; bottom();
+          words = ANSWER.split(' '); wi = 0; stream(); return;
+        }
+        agent = 'Troubleshooter';
+        note = row;
+        settleRow(row, attr(true), function () {
+          answer = el(a('<p></p>', true)); thread.appendChild(answer); bottom();
+          say('Auto chose Troubleshooter.');
+          words = ANSWER.split(' '); wi = 0; stream();
+        });
+      }
+      function stream() {
+        var p = $('p', answer);
+        p.textContent += (wi ? ' ' : '') + words[wi++]; bottom();
+        if (wi < words.length) later(stream, 70); else finish();
+      }
+      function enableSwitch() { var b = note && $('[data-action="switch"]', note); if (b) b.disabled = false; }
+      function finish() { answer.removeAttribute('aria-busy'); enableSwitch(); state = 'done'; sync(); say(ANSWER); }
+      function stopNow() {
+        if (!busy()) return;
+        var was = state; clear(); state = 'stopped';
+        if (was === 'streaming' && answer) {
+          answer.removeAttribute('aria-busy'); enableSwitch(); say($('p', answer).textContent);
+          row = el(rowHTML(STOPPED)); thread.appendChild(row);
+        } else {
+          var old = row; row = el(rowHTML(STOPPED)); old.replaceWith(row);
+        }
+        sync(); field.focus(); bottom(); say('You stopped this answer.');
+      }
+      function failNow() {
+        clear(); state = 'failed';
+        var old = row; row = el(rowHTML({ kind: 'alert', inline: true, label: 'Troubleshooter couldn’t finish the answer.', actions: [['Retry', 'retry']] })); old.replaceWith(row);
+        sync(); bottom(); say('Troubleshooter couldn’t finish the answer.');
+      }
+      function reset() { clear(); thread.innerHTML = ''; row = note = answer = agent = null; spoken = []; state = 'idle'; field.value = ''; pillT.textContent = 'Auto'; sync(); }
+      panel.addEventListener('click', function (e) {
+        if (e.target.closest('[data-send]')) { if (busy()) stopNow(); else if (field.value.trim() !== '') start(false, false); }
+        if (e.target.closest('[data-action="retry"]')) { field.focus(); start(false, true); }
+      });
+      field.addEventListener('input', sync);
+      panel.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && e.target === field) { e.preventDefault(); if (!busy() && field.value.trim() !== '') start(false, false); }
+      });
+      $('#chat-controls').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-chat]'); if (!b) return;
+        var act = b.getAttribute('data-chat');
+        if (act === 'reset') reset(); else if (!busy()) start(act === 'fail', false);
+      });
+      reset();
+    })();
+
+    // ─── Table ───────────────────────────────────────────────────────
+    (function table() {
+      var slot = $('#table-slot'); if (!slot) return;
+      var run = $('#table-run'), region = $('#table-region'), cells = $$('[data-desc]', region);
+      var timers = [], t0 = 0, tick = null, state = 'idle', done = 0, row = null;
+      function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+      function clear() { timers.forEach(clearTimeout); timers = []; clearInterval(tick); }
+      function inRow() { return !!row && row.contains(ROOT.activeElement); }
+      function start(fail) {
+        clear(); done = 0; state = 'working';
+        var keep = ROOT.activeElement === run || inRow();   // the focus is on the trigger, or on Retry
+        cells.forEach(function (c) { c.textContent = ''; c.classList.remove('is-ai'); });
+        slot.hidden = false;
+        slot.innerHTML = rowHTML({ label: '', labelRole: 'status', id: 'table-loader-label', s: 0, stop: true, working: true });
+        row = $('.sl-ai-loader', slot); kick();
+        var time = $('[data-time]', row), label = $('.sl-ai-loader__label', row), stop = $('[data-action="stop"]', row);
+        // Focus rule: the focus moves to Stop first. Then the trigger is disabled.
+        if (keep) stop.focus();
+        run.disabled = true; region.setAttribute('aria-busy', 'true');
+        // The status node is in the page before its text, so a screen reader announces the first label.
+        requestAnimationFrame(function () { requestAnimationFrame(function () { if (label.isConnected && !label.textContent) label.textContent = 'Reading 4 columns'; }); });
+        t0 = Date.now();
+        tick = setInterval(function () { setTime(time, (Date.now() - t0) / 1000); }, 250);
+        later(function () { swapLabel(row, { label: 'Writing column descriptions' }); }, 1600);
+        cells.forEach(function (c, i) {
+          later(function () {
+            if (fail && i === 2) { failNow(); return; }
+            c.textContent = c.getAttribute('data-desc'); c.classList.add('is-ai'); done = i + 1;
+            if (done === cells.length) later(end, 900);
+          }, 2600 + i * 1100);
+        });
+      }
+      // Focus rule: the trigger is enabled first. Then the focus returns to it, if the focus was in the row.
+      function free() { var had = inRow(); run.disabled = false; region.removeAttribute('aria-busy'); if (had) run.focus(); }
+      function settle(o) { clearInterval(tick); free(); settleRow(row, o); }
+      function end() { state = 'done'; settle({ kind: 'note', icon: 'done', label: cells.length + ' descriptions are ready for review.' }); }
+      function stopNow() {
+        if (state !== 'working') return;
+        timers.forEach(clearTimeout); timers = []; state = 'stopped';
+        settle({ kind: 'note', icon: 'stopped', label: done ? 'You stopped the task. ' + done + ' of ' + cells.length + ' descriptions are ready.' : 'You stopped the task. No description is ready.' });
+      }
+      function failNow() {
+        clear(); state = 'failed';
+        var had = inRow();
+        run.disabled = false; region.removeAttribute('aria-busy');
+        slot.innerHTML = rowHTML({ kind: 'alert', role: 'alert', label: 'Couldn’t generate the column descriptions.', actions: [['Retry', 'retry']] });
+        row = $('.sl-ai-loader', slot);
+        if (had) $('[data-action="retry"]', row).focus();   // from Stop to Retry
+      }
+      function reset() { clear(); state = 'idle'; if (inRow()) { run.disabled = false; run.focus(); } run.disabled = false; region.removeAttribute('aria-busy'); slot.hidden = true; slot.innerHTML = ''; row = null; cells.forEach(function (c) { c.textContent = ''; c.classList.remove('is-ai'); }); }
+      run.addEventListener('click', function () { if (state !== 'working') start(false); });
+      slot.addEventListener('click', function (e) {
+        if (e.target.closest('[data-action="stop"]')) stopNow();
+        if (e.target.closest('[data-action="retry"]')) start(false);
+      });
+      // A key that the user holds on the trigger must not press Stop.
+      slot.addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });
+      $('#table-controls').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-table]'); if (!b) return;
+        if (b.getAttribute('data-table') === 'reset') reset(); else if (state !== 'working') start(true);
+      });
+    })();
   })();
   </script>
 </body>
