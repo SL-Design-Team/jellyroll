@@ -65,9 +65,13 @@
   .sl-ai-loader--working .sl-ai-loader__label--agent { display: flex; column-gap: .25em; }
   .sl-ai-loader__agent { flex: none; font-weight: var(--type-label-weight); }
   /* Shimmer: while AI works, a band of --ai-accent crosses the label in 1.4s, the period of the wave.
-     The band also crosses the agent name. It stops with reduced motion and in forced colors. */
+     The band also crosses the agent name. It stops with reduced motion and in forced colors.
+     The working label is as wide as its text, so the band crosses the text and not the empty row.
+     The time keeps its place at the end with margin-left: auto. */
+  .sl-ai-loader--working .sl-ai-loader__label { flex: 0 1 auto; }
+  .sl-ai-loader--working .sl-ai-loader__time { margin-left: auto; }
   .sl-ai-loader--working .sl-ai-loader__label {
-    background-image: linear-gradient(90deg, var(--color-text-body) 35%, var(--ai-accent) 50%, var(--color-text-body) 65%);
+    background-image: linear-gradient(90deg, var(--color-text-body) 20%, var(--ai-accent) 40%, var(--sl-ai-300) 50%, var(--ai-accent) 60%, var(--color-text-body) 80%);
     background-size: 200% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
     animation: sl-ai-shimmer 1.4s linear infinite;
